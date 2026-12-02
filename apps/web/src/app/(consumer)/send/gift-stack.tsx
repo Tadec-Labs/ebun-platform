@@ -78,7 +78,9 @@ export function GiftStack({
 
   return (
     <div className="flex flex-col items-center gap-4">
-      <div className="relative h-[452px] w-full max-w-[360px]" role="group" aria-roledescription="carousel" aria-label="Gifts">
+      {/* The top card sits in the flow and sets the height; the two behind
+          are absolute under it, so there's no dead space on any phone width. */}
+      <div className="relative w-full max-w-[360px] pb-8" role="group" aria-roledescription="carousel" aria-label="Gifts">
         {visible
           .map((item, k) => ({ item, k }))
           .reverse()
@@ -90,7 +92,7 @@ export function GiftStack({
                 key={`${item.id}-${k}`}
                 ref={isTop ? topRef : undefined}
                 aria-hidden={!isTop}
-                className={`absolute inset-x-0 top-0 ${isTop ? "touch-pan-y" : "pointer-events-none"}`}
+                className={isTop ? "relative touch-pan-y" : "pointer-events-none absolute inset-x-0 top-0"}
                 style={{
                   // The cards behind sit lower, smaller and slightly turned.
                   transform: isTop ? undefined : `translateY(${k * 16}px) scale(${1 - k * 0.06}) rotate(${k % 2 ? 3 : -3}deg)`,
