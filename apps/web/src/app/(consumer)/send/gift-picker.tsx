@@ -11,7 +11,7 @@ import {
 import { GiftMark } from "@/components/icons";
 import { formatNaira } from "@/lib/format-money";
 import { availableIn, type GiftCatalogItem } from "@/lib/gifts/types";
-import { GREEN, INK_TEXT, IVORY, IVORY_RAISED, LINE, MUTED_TEXT } from "./adire";
+import { AMBER, CARD, CARD_INK, CARD_MUTED, FOREST, LINE, MINT, NIGHT, SUN, TILE } from "./look";
 
 type Category = GiftCatalogItem["category"];
 
@@ -105,13 +105,13 @@ export function GiftGrid({
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
         <h1
           id="gifts-heading"
-          className="font-display text-[34px] leading-none font-medium tracking-[-0.01em] md:text-[42px]"
+          className="font-display text-[38px] leading-none md:text-[48px]"
         >
-          {title ?? (moment ? MOMENT_HEADING[moment] : <>Make someone&rsquo;s <em>day</em></>)}
+          {title ?? (moment ? MOMENT_HEADING[moment] : <>Make their <em>day</em></>)}
         </h1>
         {catalog.length > 0 && !title && (
           <div className="flex items-center gap-3 pt-2 md:pt-0">
-            <p className="text-[13px]" style={{ color: MUTED_TEXT }}>
+            <p className="text-[13px] font-bold" style={{ color: MINT }}>
               {catalog.length} {catalog.length === 1 ? "gift" : "gifts"}
               {cityName ? ` in ${cityName}` : ""} &middot; prices include delivery
             </p>
@@ -131,7 +131,7 @@ export function GiftGrid({
         <div
           role="group"
           aria-label="What's the moment?"
-          className="-mx-6 mt-4 flex items-center gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0"
+          className="-mx-5 mt-4 flex items-center gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0"
         >
           <Chip active={moment === null} onClick={() => onMoment(null)}>
             Anything
@@ -145,7 +145,7 @@ export function GiftGrid({
       )}
 
       {catalog.length === 0 ? (
-        title ? null : <p className="mt-6 rounded-2xl border p-6 text-center text-sm leading-relaxed" style={{ borderColor: LINE, color: MUTED_TEXT }}>
+        title ? null : <p className="mt-6 rounded-3xl border p-6 text-center text-sm leading-relaxed" style={{ borderColor: LINE, color: MINT }}>
           {/* Two different problems, two different fixes: nothing on sale vs. a failed load. */}
           {catalogReachable
             ? cityName
@@ -154,14 +154,14 @@ export function GiftGrid({
             : "The gift list didn't load. Check your connection and reload the page."}
         </p>
       ) : shown.length === 0 && smallOnly ? (
-        <p className="mt-6 rounded-2xl border p-6 text-center text-sm" style={{ borderColor: LINE, color: MUTED_TEXT }}>
+        <p className="mt-6 rounded-3xl border p-6 text-center text-sm" style={{ borderColor: LINE, color: MINT }}>
           Nothing under {formatNaira(SMALL_BUDGET)} for this yet.{" "}
-          <button type="button" onClick={() => setSmallOnly(false)} className="font-medium underline underline-offset-4" style={{ color: GREEN }}>
+          <button type="button" onClick={() => setSmallOnly(false)} className="font-bold underline underline-offset-4" style={{ color: SUN }}>
             Show every price
           </button>
         </p>
       ) : (
-        <ul className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
+        <ul className="mt-12 grid grid-cols-2 gap-x-3 gap-y-12 sm:gap-x-4 md:grid-cols-3">
           {shown.map((item, i) => (
             <Fragment key={item.id}>
               <li className="min-w-0">
@@ -178,8 +178,8 @@ export function GiftGrid({
       )}
 
       {/* Too few gifts for two rows: the interlude simply follows the grid. */}
-      {interlude && shown.length > 0 && shown.length <= 4 && <div className="mt-5 md:hidden">{interlude}</div>}
-      {interlude && shown.length > 0 && shown.length <= 6 && <div className="mt-5 hidden md:block lg:hidden">{interlude}</div>}
+      {interlude && shown.length > 0 && shown.length <= 4 && <div className="mt-8 md:hidden">{interlude}</div>}
+      {interlude && shown.length > 0 && shown.length <= 6 && <div className="mt-8 hidden md:block lg:hidden">{interlude}</div>}
     </section>
   );
 }
@@ -190,12 +190,10 @@ function Chip({ active, children, onClick }: { active: boolean; children: React.
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className="min-h-10 shrink-0 rounded-full border-[1.5px] px-3.5 text-[13px] whitespace-nowrap transition-colors"
+      className="min-h-11 shrink-0 rounded-full px-4 text-sm font-bold whitespace-nowrap transition-colors"
       style={{
-        borderColor: active ? GREEN : LINE,
-        background: active ? GREEN : "transparent",
-        color: active ? IVORY : INK_TEXT,
-        fontWeight: active ? 600 : 400,
+        background: active ? AMBER : TILE,
+        color: active ? FOREST : "#FFFFFF",
       }}
     >
       {children}
@@ -214,52 +212,38 @@ function GiftCard({
   selected: boolean;
   onSelect: () => void;
 }) {
+  // The picked gift turns forest green with an amber ring, and its
+  // picture grows: the one loud thing on the screen.
   return (
     <button
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className="group flex h-full w-full flex-col overflow-hidden rounded-[18px] border text-left transition-shadow hover:shadow-[0_6px_20px_rgba(14,42,33,0.08)]"
+      className="group relative flex h-full w-full flex-col items-center rounded-[26px] px-3 pt-[84px] pb-4 text-center transition-transform duration-200 hover:-translate-y-0.5 sm:pt-[96px]"
       style={{
-        background: IVORY_RAISED,
-        borderColor: selected ? GREEN : "#E5DCC6",
-        boxShadow: selected ? `0 0 0 1.5px ${GREEN}` : undefined,
+        background: selected ? FOREST : CARD,
+        color: selected ? "#FFFFFF" : CARD_INK,
+        boxShadow: selected ? `0 0 0 4px ${AMBER}, 0 18px 34px rgba(0,0,0,0.35)` : undefined,
+        transform: selected ? "scale(1.04)" : undefined,
       }}
     >
-      <span className="relative block">
-        <GiftArt item={item} className="aspect-[4/3] w-full" />
-        <span
-          className="absolute top-2.5 left-2.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-          style={{ background: IVORY_RAISED, color: INK_TEXT }}
-        >
-          {kindLabel(item)}
-        </span>
-        {selected && (
-          <span
-            aria-hidden="true"
-            className="absolute top-2.5 right-2.5 flex size-7 items-center justify-center rounded-full"
-            style={{ background: GREEN }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={IVORY} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-              <path d="m5 12 5 5 9-10" />
-            </svg>
-          </span>
-        )}
+      <GiftArt
+        item={item}
+        className={`absolute left-1/2 -translate-x-1/2 rounded-full border-[5px] transition-all duration-300 ${
+          selected ? "-top-10 size-[124px] sm:size-[136px]" : "-top-7 size-[100px] sm:size-[112px]"
+        }`}
+        ring={selected ? "#FFFFFF" : NIGHT}
+      />
+      <span className="font-display line-clamp-2 text-[19px] leading-[1.05] sm:text-[21px]">{item.name}</span>
+      <span className="mt-1 line-clamp-1 text-xs" style={{ color: selected ? MINT : CARD_MUTED }}>
+        {makerLabel(item, city)} · {kindLabel(item)}
       </span>
-      <span className="flex grow flex-col gap-1 p-3 sm:p-3.5">
-        <span className="truncate text-[10.5px] tracking-[0.14em] uppercase sm:text-[11px]" style={{ color: "var(--gold-dim)" }}>
-          {makerLabel(item, city)}
-        </span>
-        <span className="font-display line-clamp-2 text-[19px] leading-tight sm:text-[21px]" style={{ color: INK_TEXT }}>
-          {item.name}
-        </span>
-        <span className="mt-auto flex flex-wrap items-baseline gap-x-1.5 pt-1.5">
-          <strong className="text-[15px]" style={{ color: GREEN }}>
-            {formatNaira(item.totalPrice)}
-          </strong>
-          <span className="text-[11px]" style={{ color: MUTED_TEXT }}>
-            {item.deliveryFee > 0 ? "incl. delivery" : "all-in"}
-          </span>
+      <span className="mt-auto flex flex-wrap items-baseline justify-center gap-x-1.5 pt-2">
+        <strong className="text-base" style={{ color: selected ? AMBER : CARD_INK }}>
+          {formatNaira(item.totalPrice)}
+        </strong>
+        <span className="text-[11px]" style={{ color: selected ? MINT : CARD_MUTED }}>
+          {item.deliveryFee > 0 ? "incl. delivery" : "all-in"}
         </span>
       </span>
     </button>
@@ -331,16 +315,19 @@ export function GiftArt({
   item,
   className,
   large = false,
+  ring,
 }: {
   item: GiftCatalogItem;
   className: string;
   large?: boolean;
+  /** Border colour, for the round, frame-breaking versions. */
+  ring?: string;
 }) {
   if (item.imageUrl) {
     return (
       <div
-        className={`relative overflow-hidden ${className}`}
-        style={{ background: "var(--panel-raised)" }}
+        className={`overflow-hidden ${className.includes("absolute") ? "" : "relative"} ${className}`}
+        style={{ background: "var(--panel-raised)", borderColor: ring }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- catalogue photos are arbitrary remote URLs set in /ops */}
         <img
@@ -357,9 +344,10 @@ export function GiftArt({
   return (
     <div
       aria-hidden="true"
-      className={`relative flex items-center justify-center overflow-hidden ${className}`}
+      className={`flex items-center justify-center overflow-hidden ${className.includes("absolute") ? "" : "relative"} ${className}`}
       style={{
-        background: `radial-gradient(circle at ${GLOW_POSITION[item.category]}, rgba(var(--sendebun-gold-rgb), 0.16), transparent 65%), var(--panel-raised)`,
+        background: `radial-gradient(circle at ${GLOW_POSITION[item.category]}, rgba(249, 166, 2, 0.28), transparent 65%), var(--panel-raised)`,
+        borderColor: ring,
       }}
     >
       <GiftMark

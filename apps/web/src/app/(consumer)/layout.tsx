@@ -5,25 +5,53 @@ import "@/styles/ebun-consumer-theme.css";
 /*
  * The brand fonts ship inside the repo (./fonts) rather than through
  * next/font/google. That loader downloads from Google at build time,
- * and on 24 Nov 2026 Google's response for Cormorant Garamond started
- * failing every production build ("next/font/google queries have
- * exactly one entry"). Local files remove the network from the build.
+ * and on 24 Nov 2026 Google's response started failing every
+ * production build. Local files remove the network from the build.
  *
- * Each file is the official variable font from github.com/google/fonts,
- * cut down with fontTools to Latin, Latin Extended, Yoruba tone marks
- * and dotted letters (Ọlá, Adéwálé), currency signs including ₦, and
- * arrows. One file covers every weight. Licences: OFL, beside the files.
- * DM Sans itself has no ₦ or dotted letters; those fall back to the
- * system font, as they did before.
+ * Headings are Baloo 2 (rounded, chunky, warm), body is DM Sans.
+ * Baloo 2 is the official variable font (OFL, licence beside the
+ * files) in its three published Latin cuts: latin, latin-ext (has ₦
+ * and ṣ) and vietnamese (has ẹ and ọ, so Yoruba names like Ọlá render
+ * in the heading face). next/font gives each cut its own family name,
+ * so they're chained in the font-family list (see the theme's
+ * .font-display): the browser takes each character from the first cut
+ * that has it, and only downloads the extra cuts when a page needs them.
  */
-const cormorant = localFont({
-  src: [
-    { path: "./fonts/cormorant-garamond.woff2", weight: "300 700", style: "normal" },
-    { path: "./fonts/cormorant-garamond-italic.woff2", weight: "300 700", style: "italic" },
-  ],
-  variable: "--font-cormorant",
+const balooLatin = localFont({
+  src: "./fonts/baloo-2-latin.woff2",
+  weight: "400 800",
+  variable: "--font-baloo",
   display: "swap",
-  adjustFontFallback: "Times New Roman",
+});
+
+const balooLatinExt = localFont({
+  src: "./fonts/baloo-2-latin-ext.woff2",
+  weight: "400 800",
+  variable: "--font-baloo-ext",
+  display: "swap",
+  preload: false,
+  declarations: [
+    {
+      prop: "unicode-range",
+      value:
+        "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF",
+    },
+  ],
+});
+
+const balooVietnamese = localFont({
+  src: "./fonts/baloo-2-vietnamese.woff2",
+  weight: "400 800",
+  variable: "--font-baloo-vi",
+  display: "swap",
+  preload: false,
+  declarations: [
+    {
+      prop: "unicode-range",
+      value:
+        "U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB",
+    },
+  ],
 });
 
 const dmSans = localFont({
@@ -41,12 +69,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#091C17",
+  themeColor: "#022A1B",
 };
 
 export default function ConsumerLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className={`ebun-consumer-theme ${cormorant.variable} ${dmSans.variable}`}>
+    <div className={`ebun-consumer-theme ${balooLatin.variable} ${balooLatinExt.variable} ${balooVietnamese.variable} ${dmSans.variable}`}>
       {children}
     </div>
   );

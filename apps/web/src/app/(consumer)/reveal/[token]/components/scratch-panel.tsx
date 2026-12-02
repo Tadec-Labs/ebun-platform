@@ -47,11 +47,11 @@ export function ScratchPanel({
     ctx.clearRect(0, 0, width, height);
 
     const gradient = ctx.createLinearGradient(0, 0, width, height);
-    // SendEbun gold (goldDark → gold → goldDark). Canvas can't read
-    // CSS variables, so these mirror styles/brand/colors.json.
-    gradient.addColorStop(0, "#BE9649");
-    gradient.addColorStop(0.5, "#E4B454");
-    gradient.addColorStop(1, "#BE9649");
+    // The logo amber, darker at the edges. Canvas can't read
+    // CSS variables, so these mirror the consumer theme.
+    gradient.addColorStop(0, "#E39500");
+    gradient.addColorStop(0.5, "#F9A602");
+    gradient.addColorStop(1, "#E39500");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, width, height);
 
@@ -60,7 +60,7 @@ export function ScratchPanel({
     // own sake.
     ctx.save();
     ctx.globalAlpha = 0.08;
-    ctx.fillStyle = "#091C17";
+    ctx.fillStyle = "#03432A";
     ctx.font = `${Math.max(14, width * 0.045)}px ui-sans-serif, system-ui, sans-serif`;
     ctx.textBaseline = "middle";
     const step = Math.max(70, width * 0.22);
@@ -77,7 +77,7 @@ export function ScratchPanel({
 
     ctx.save();
     ctx.globalAlpha = 0.85;
-    ctx.fillStyle = "#091C17";
+    ctx.fillStyle = "#03432A";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = `500 ${Math.max(11, width * 0.03)}px ui-sans-serif, system-ui, sans-serif`;

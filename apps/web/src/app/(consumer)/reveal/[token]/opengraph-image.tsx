@@ -19,9 +19,9 @@ export const alt = "You’ve been sent a gift on SendEbun";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const BACKGROUND = "#091C17";
-const TEXT = "#F5F1E7";
-const AMBER = "#FFAE00";
+const BACKGROUND = "#022A1B";
+const TEXT = "#FFFFFF";
+const AMBER = "#F9A602";
 const GOLD_RGB = "228,180,84";
 
 export default async function RevealPreviewImage() {

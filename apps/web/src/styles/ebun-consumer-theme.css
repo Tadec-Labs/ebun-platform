@@ -12,37 +12,37 @@
  */
 .ebun-consumer-theme {
   /*
-   * SendEbun brand (forest, amber, ivory) — values come from
-   * ./brand/tokens.css, copied unchanged from the landing page's brand
-   * kit; edit colors.json there and re-copy, never these by hand.
+   * "Party after dark", in the logo's colours (Dec 2026): a deep forest
+   * night, the logo's amber for actions and highlights, white and mint
+   * text. Chosen on the design canvas (BrandNight) for Demo Day.
    *
-   * The names below are the app's own semantic roles, kept so the
-   * components didn't need rewriting — only what each role points at
-   * changed. Two roles split where the brand separates them:
-   *   --action  amber, primary buttons only, always with dark text
-   *   --gold    editorial gold: headings, icons, prices, accents
-   * Body text roles are opaque (the brand's rule 4): --cream-dim and
-   * --cream-faint used to be cream at 55% / 30% opacity, which read as
-   * disabled on the new green.
+   * The role names below are the app's own and are kept so components
+   * didn't need rewriting; only what each role points at changed.
+   *   --action  amber, primary buttons only, always with --ink text (7.8:1)
+   *   --gold    amber accent: headings' highlights, icons, prices
+   * Every text role is WCAG AA or better on --ink and on --panel.
+   * The brand kit's tokens.css is shared with the landing page and is
+   * left alone; these values override it inside the consumer app only.
    */
-  --ink: var(--sendebun-background);
-  --deep: var(--sendebun-deep);
-  --panel: var(--sendebun-surface);
-  --panel-raised: var(--sendebun-surfaceRaised);
-  --border: rgba(var(--sendebun-gold-rgb), 0.16);
-  --border-strong: rgba(var(--sendebun-gold-rgb), 0.36);
-  --gold: var(--sendebun-gold);
-  --gold-light: var(--sendebun-goldLight);
-  --gold-dim: var(--sendebun-goldDark);
-  --gold-glow: rgba(var(--sendebun-gold-rgb), 0.1);
-  --action: var(--sendebun-amber);
-  --action-hover: var(--sendebun-amberHover);
-  --cream: var(--sendebun-text);
-  --cream-dim: var(--sendebun-textSecondary);
-  --cream-faint: var(--sendebun-textMuted);
-  --focus-ring: var(--sendebun-goldLight);
-  --error: var(--sendebun-error);
-  --success: var(--sendebun-success);
+  --sendebun-background-rgb: 2, 42, 27;
+  --ink: #022A1B;
+  --deep: #011F14;
+  --panel: #0A4A31;
+  --panel-raised: #0B5A3A;
+  --border: rgba(220, 240, 227, 0.18);
+  --border-strong: rgba(220, 240, 227, 0.55);
+  --gold: #F9A602;
+  --gold-light: #FFD36B;
+  --gold-dim: #F4C35A;
+  --gold-glow: rgba(249, 166, 2, 0.12);
+  --action: #F9A602;
+  --action-hover: #FFB62E;
+  --cream: #FFFFFF;
+  --cream-dim: #DCF0E3;
+  --cream-faint: #B5D3C1;
+  --focus-ring: #FFD36B;
+  --error: #FFB4A6;
+  --success: #8FE0AE;
 
   background: var(--ink);
   color: var(--cream);
@@ -60,8 +60,39 @@
   box-sizing: inherit;
 }
 
+/*
+ * Headings: Baloo 2 ExtraBold. Unlayered, so it wins over Tailwind's
+ * font-normal on headings written for the old serif. The three cuts are
+ * chained (see the consumer layout) so ₦ and Yoruba letters stay in face.
+ * Baloo has no italic: emphasis inside a heading becomes amber instead
+ * of a faked slant ("Where are <em>they?</em>").
+ */
 .ebun-consumer-theme .font-display {
-  font-family: var(--font-cormorant), Georgia, serif;
+  font-family: var(--font-baloo), var(--font-baloo-ext), var(--font-baloo-vi), var(--font-dm-sans), system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.ebun-consumer-theme .font-display em {
+  font-style: normal;
+  color: var(--gold);
+}
+
+/*
+ * No small caps. The old look's tracked, uppercase gold labels read as
+ * generic; labels are plain bold sentence case now. One rule here
+ * instead of editing every label.
+ */
+.ebun-consumer-theme .uppercase {
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-weight: 700;
+}
+
+/* Primary buttons are pills (matched on their inline background, as below). */
+.ebun-consumer-theme [style*="var(--action)"] {
+  border-radius: 999px;
+  font-weight: 800;
 }
 
 .ebun-consumer-theme ::selection {

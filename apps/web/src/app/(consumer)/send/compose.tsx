@@ -1,18 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { FulfillmentType } from "@ebun/types";
 import { API_BASE_URL } from "@/lib/api-config";
 import type { RecordedMedia } from "@/lib/media-recording/use-media-recorder";
 import type { GiftCatalogItem } from "@/lib/gifts/types";
-import {
-  OCCASIONS,
-  type OccasionId,
-  messagePlaceholder,
-} from "@/lib/occasions";
+import { type OccasionId, messagePlaceholder } from "@/lib/occasions";
 import { formatNaira } from "@/lib/format-money";
 import { MediaRecorderPanel } from "./media-recorder-panel";
 import { RevealPreview } from "./reveal-preview";
+import { FIELD } from "./review-and-pay";
+import { GiftArt } from "./gift-picker";
 
 export type MessageType = "text" | "voice" | "video";
 export type SendTiming = "now" | "scheduled";
@@ -44,6 +42,20 @@ export interface MessageDraft {
 // in sync. Client-side validation here is for immediate feedback only;
 // the backend re-validates regardless and is the actual authority.
 const PHONE_PATTERN = /^\+[1-9]\d{6,14}$/;
+
+/**
+ * People type Nigerian numbers the way they say them: 0803 123 4567.
+ * Accept that (and 234…, and spaces or dashes anywhere) and send the
+ * API the +234 form it requires, instead of asking the sender to know
+ * country-code formatting. Anything else is passed through as typed and
+ * validated as before (so +44… for a recipient abroad still works).
+ */
+export function normalizePhone(raw: string): string {
+  const compact = raw.replace(/[\s\-().]/g, "");
+  if (/^0[789]\d{9}$/.test(compact)) return `+234${compact.slice(1)}`;
+  if (/^234[789]\d{9}$/.test(compact)) return `+${compact}`;
+  return compact;
+}
 const MESSAGE_MAX_LENGTH = 2000;
 
 /**
@@ -63,7 +75,6 @@ export function Compose({
   draft,
   occasion,
   onChangeDraft,
-  onChangeOccasion,
   onChangeGift,
   allowScheduling,
   allowRecordings: recordingsAvailable,
@@ -71,6 +82,7 @@ export function Compose({
   groupMode = false,
   onChangeGroupMode,
   onContinue,
+  payment,
 }: {
   gift: GiftCatalogItem;
   /** Recipient's city: only areas shops there deliver to are offered. */
@@ -78,7 +90,6 @@ export function Compose({
   draft: MessageDraft;
   occasion: OccasionId | null;
   onChangeDraft: (draft: MessageDraft) => void;
-  onChangeOccasion: (occasion: OccasionId | null) => void;
   onChangeGift: () => void;
   allowScheduling: boolean;
   allowRecordings: boolean;
@@ -88,12 +99,19 @@ export function Compose({
   groupMode?: boolean;
   onChangeGroupMode?: (on: boolean) => void;
   onContinue: () => void;
+  /**
+   * The pay section, rendered under the message on the same screen when
+   * the sender pays alone (see review-and-pay.tsx). Given whether the
+   * message is complete, and what's missing if not. Absent for a group
+   * gift, which keeps its own next step.
+   */
+  payment?: (ready: boolean, hint: string) => ReactNode;
 }) {
   // A group gift carries the organiser's written note; voice and video
   // ride on a single sender's order, so the tabs step aside here.
   const allowRecordings = recordingsAvailable && !groupMode;
   const [touchedPhone, setTouchedPhone] = useState(false);
-  const phoneIsValid = PHONE_PATTERN.test(draft.recipientPhone.trim());
+  const phoneIsValid = PHONE_PATTERN.test(normalizePhone(draft.recipientPhone));
   const isDoorstep = gift.deliveryType === FulfillmentType.Physical;
   const addressOk =
     !isDoorstep ||
@@ -129,40 +147,24 @@ export function Compose({
   // are switched off mid-draft, recording mode can't be reached anyway.
   const readyForPayment =
     canContinue && (!isRecordingMode || (allowRecordings && draft.recordedMedia !== null));
+  const hint = !canContinue
+    ? "Add their name and WhatsApp number"
+    : isRecordingMode && !draft.recordedMedia
+      ? "Record your message, or switch to Write"
+      : "";
 
   return (
     <>
-      {/*
-        Step 3 has had a labelled "← Back to your message" since it was
-        built; step 2 only had the gift card below, whose "Change" reads
-        as part of a summary rather than as navigation — the flow
-        appeared to be one-way from here. Same control, same position,
-        same wording pattern as step 3, so going back means the same
-        thing on every step.
-
-        Note this does NOT make the browser's own back button work:
-        /send is one route holding its step in local state, so back
-        still leaves the flow entirely. Fixing that means driving the
-        step from the URL, which is a larger change than this one.
-      */}
       <button
         type="button"
         onClick={onChangeGift}
-        className="mb-5 self-start text-xs tracking-wide transition-colors hover:text-[color:var(--cream)]"
-        style={{ color: "var(--cream-dim)" }}
+        className="mb-6 flex w-full items-center gap-3 rounded-full py-2 pr-5 pl-2 text-left"
+        style={{ background: "var(--panel-raised)" }}
       >
-        ← Back to gifts
-      </button>
-
-      <button
-        type="button"
-        onClick={onChangeGift}
-        className="mb-5 flex w-full items-center gap-3 border p-3 text-left transition-colors hover:border-[color:var(--border-strong)]"
-        style={{ borderColor: "var(--border)", background: "var(--panel)" }}
-      >
+        <GiftArt item={gift} className="size-12 shrink-0 rounded-full" />
         <span className="min-w-0 flex-1">
           <span
-            className="block truncate text-sm"
+            className="block truncate text-[15px] font-bold"
             style={{ color: "var(--cream)" }}
           >
             {gift.name}
@@ -176,10 +178,10 @@ export function Compose({
           </span>
         </span>
         <span
-          className="shrink-0 text-xs underline underline-offset-2"
+          className="shrink-0 text-[13px] font-bold underline underline-offset-2"
           style={{ color: "var(--cream-dim)" }}
         >
-          Change gift
+          Change
         </span>
       </button>
 
@@ -206,7 +208,7 @@ export function Compose({
             }
             onChangeGroupMode?.(!groupMode);
           }}
-          className="mb-6 flex w-full items-center gap-3 border p-3 text-left transition-colors"
+          className="mb-6 flex w-full items-center gap-3 rounded-[22px] border-2 p-4 text-left transition-colors"
           style={{
             borderColor: groupMode ? "var(--gold)" : "var(--border)",
             background: groupMode ? "var(--gold-glow)" : "transparent",
@@ -233,17 +235,12 @@ export function Compose({
         </button>
       )}
 
-      <div className="pb-7">
-        <h1
-          className="font-display text-3xl leading-tight font-normal"
-          style={{ color: "var(--cream)" }}
-        >
-          Who&rsquo;s it for?
-        </h1>
-      </div>
+      <h1 className="font-display pb-4 text-[38px] leading-none" style={{ color: "var(--cream)" }}>
+        Who&rsquo;s it <em>for?</em>
+      </h1>
 
-      <div className="flex flex-col gap-8 pb-44">
-        <section className="flex flex-col gap-4">
+      <div className={`flex flex-col gap-8 ${payment && !groupMode ? "pb-8" : "pb-44"}`}>
+        <section className="grid grid-cols-[1fr_1.3fr] gap-3">
           <Field label="Their name">
             <input
               value={draft.recipientName}
@@ -251,35 +248,31 @@ export function Compose({
               maxLength={200}
               placeholder="Ada"
               autoComplete="off"
-              className="w-full border-0 border-b bg-transparent py-2 text-sm outline-none"
-              style={{
-                borderColor: "var(--border-strong)",
-                color: "var(--cream)",
-              }}
+              className={FIELD}
             />
           </Field>
           <Field
-            label="Their WhatsApp number"
+            label="Their WhatsApp"
             error={
               touchedPhone &&
               draft.recipientPhone.trim().length > 0 &&
               !phoneIsValid
-                ? "Include the country code, e.g. +2348012345678"
+                ? "Check the number, e.g. 0803 123 4567"
                 : undefined
             }
           >
             <input
               value={draft.recipientPhone}
               onChange={(e) => set("recipientPhone", e.target.value)}
-              onBlur={() => setTouchedPhone(true)}
-              placeholder="+2348012345678"
-              inputMode="tel"
-              autoComplete="tel"
-              className="w-full border-0 border-b bg-transparent py-2 text-sm outline-none"
-              style={{
-                borderColor: "var(--border-strong)",
-                color: "var(--cream)",
+              onBlur={() => {
+                setTouchedPhone(true);
+                // Show them the number as it will be used.
+                if (phoneIsValid) set("recipientPhone", normalizePhone(draft.recipientPhone));
               }}
+              placeholder="0803 123 4567"
+              inputMode="tel"
+              autoComplete="off"
+              className={FIELD}
             />
           </Field>
         </section>
@@ -290,12 +283,12 @@ export function Compose({
               <button
                 type="button"
                 onClick={() => set("knowsAddress", true)}
-                className="self-start text-left text-xs leading-relaxed"
+                className="self-start text-left text-sm leading-relaxed"
                 style={{ color: "var(--cream-dim)" }}
               >
-                No address needed — they&rsquo;ll add it when they open the gift.{" "}
-                <span className="underline underline-offset-2" style={{ color: "var(--gold-light)" }}>
-                  I know their address
+                They add their address when they open it.{" "}
+                <span className="font-bold underline underline-offset-2" style={{ color: "var(--gold-light)" }}>
+                  I know it
                 </span>
               </button>
             ) : (
@@ -307,8 +300,7 @@ export function Compose({
                     rows={2}
                     maxLength={300}
                     placeholder="House number, street, estate"
-                    className="w-full resize-none border-0 border-b bg-transparent py-2 text-sm outline-none"
-                    style={{ borderColor: "var(--border-strong)", color: "var(--cream)" }}
+                    className={`${FIELD} resize-none`}
                   />
                 </Field>
                 <Field label="Area">
@@ -316,11 +308,7 @@ export function Compose({
                     <select
                       value={draft.deliveryArea}
                       onChange={(e) => set("deliveryArea", e.target.value)}
-                      className="w-full appearance-none border-0 border-b bg-transparent py-2 text-sm outline-none"
-                      style={{
-                        borderColor: "var(--border-strong)",
-                        color: draft.deliveryArea ? "var(--cream)" : "var(--cream-faint)",
-                      }}
+                      className={`${FIELD} appearance-none`}
                     >
                       <option value="">Choose their area</option>
                       {areas.map((a) => (
@@ -335,8 +323,7 @@ export function Compose({
                       onChange={(e) => set("deliveryArea", e.target.value)}
                       maxLength={80}
                       placeholder="e.g. Alagbaka, GRA"
-                      className="w-full border-0 border-b bg-transparent py-2 text-sm outline-none"
-                      style={{ borderColor: "var(--border-strong)", color: "var(--cream)" }}
+                      className={FIELD}
                     />
                   )}
                 </Field>
@@ -346,8 +333,7 @@ export function Compose({
                     onChange={(e) => set("deliveryNote", e.target.value)}
                     maxLength={300}
                     placeholder="Blue gate, opposite the filling station"
-                    className="w-full border-0 border-b bg-transparent py-2 text-sm outline-none"
-                    style={{ borderColor: "var(--border-strong)", color: "var(--cream)" }}
+                    className={FIELD}
                   />
                 </Field>
                 <button
@@ -380,7 +366,10 @@ export function Compose({
         />
 
         <section className="flex flex-col gap-4">
-          <div className="flex gap-2">
+          <h2 className="font-display text-[28px] leading-none" style={{ color: "var(--cream)" }}>
+            Say it your way
+          </h2>
+          <div className="flex gap-1 rounded-full p-1" style={{ background: "var(--panel-raised)" }}>
             <Tab
               label="Write"
               active={draft.messageType === "text"}
@@ -404,35 +393,6 @@ export function Compose({
 
           {draft.messageType === "text" && (
             <>
-              <p className="text-xs" style={{ color: "var(--cream-faint)" }}>
-                Stuck? Pick a prompt.
-              </p>
-              <div
-                className="flex flex-wrap gap-1.5"
-                aria-label="Message starting points"
-              >
-                {OCCASIONS.map((item) => {
-                  const active = occasion === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => onChangeOccasion(active ? null : item.id)}
-                      className="border px-2.5 py-1.5 text-[11px] transition-colors"
-                      style={{
-                        borderColor: active ? "var(--gold)" : "var(--border)",
-                        background: active ? "var(--gold-glow)" : "transparent",
-                        color: active
-                          ? "var(--gold-light)"
-                          : "var(--cream-faint)",
-                      }}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
               <textarea
                 value={draft.text}
                 onChange={(e) =>
@@ -440,8 +400,8 @@ export function Compose({
                 }
                 rows={5}
                 placeholder={messagePlaceholder(occasion, draft.recipientName)}
-                className="w-full resize-none border bg-transparent p-4 text-sm outline-none"
-                style={{ borderColor: "var(--border)", color: "var(--cream)" }}
+                aria-label="Your message"
+                className={`${FIELD} resize-none`}
               />
               {draft.text.length > MESSAGE_MAX_LENGTH - 200 && (
                 <p
@@ -484,7 +444,7 @@ export function Compose({
         */}
         {allowScheduling && (
         <section className="flex flex-col gap-3">
-          <div className="flex gap-2">
+          <div className="flex gap-1 rounded-full p-1" style={{ background: "var(--panel-raised)" }}>
             <Tab
               label="Send now"
               active={draft.sendTiming === "now"}
@@ -521,8 +481,11 @@ export function Compose({
         )}
       </div>
 
+      {payment && !groupMode ? (
+        payment(readyForPayment, hint)
+      ) : (
       <div
-        className="fixed inset-x-0 bottom-0 border-t px-7 pt-4"
+        className="fixed inset-x-0 bottom-0 z-30 border-t px-5 pt-4"
         style={{
           borderColor: "var(--border)",
           background: "rgba(var(--sendebun-background-rgb), 0.95)",
@@ -535,7 +498,7 @@ export function Compose({
             type="button"
             onClick={onContinue}
             disabled={!readyForPayment}
-            className="w-full py-3.5 text-sm font-medium tracking-wide disabled:opacity-40"
+            className="min-h-14 w-full text-base disabled:opacity-40"
             style={{ background: "var(--action)", color: "var(--ink)" }}
           >
             {groupMode ? "Continue to set up the group" : "Continue to payment"}
@@ -552,6 +515,7 @@ export function Compose({
           )}
         </div>
       </div>
+      )}
     </>
   );
 }
@@ -566,8 +530,8 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-xs" style={{ color: "var(--cream-dim)" }}>
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-[13px] font-bold" style={{ color: "var(--cream-dim)" }}>
         {label}
       </span>
       {children}
@@ -594,11 +558,10 @@ function Tab({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className="flex-1 border py-2.5 text-xs tracking-wide transition-colors"
+      className="min-h-11 flex-1 rounded-full text-[15px] font-bold transition-colors"
       style={{
-        borderColor: active ? "var(--gold)" : "var(--border)",
-        background: active ? "var(--gold-glow)" : "transparent",
-        color: active ? "var(--gold-light)" : "var(--cream-faint)",
+        background: active ? "var(--action)" : "transparent",
+        color: active ? "var(--ink)" : "var(--cream)",
       }}
     >
       {label}
