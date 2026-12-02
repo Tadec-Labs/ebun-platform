@@ -48,7 +48,7 @@ export function GroupLines({ group }: { group: GroupGift }) {
               transform: i < shown ? "none" : "translateY(6px)",
             }}
           >
-            <p className="font-display text-lg italic leading-snug" style={{ color: "var(--cream)" }}>
+            <p className="text-lg leading-relaxed font-medium" style={{ color: "var(--cream)" }}>
               &ldquo;{c.message}&rdquo;
             </p>
             <p className="mt-0.5 text-xs" style={{ color: "var(--gold-light)" }}>

@@ -1,39 +1,82 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { FulfillmentType } from "@ebun/types";
 import { CreateOrderError, createOrder } from "@/lib/orders/create-order";
 import { formatNaira } from "@/lib/format-money";
 import { track } from "@/lib/analytics";
 import type { GiftCatalogItem } from "@/lib/gifts/types";
-import type { MessageDraft } from "./compose";
+import { normalizePhone, type MessageDraft } from "./compose";
+import { GiftArt } from "./gift-picker";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * The last step: who's paying, and how much.
- *
- * The summary is short on purpose. The sender has just come from a
- * screen that showed them the recipient's whole experience, message
- * included — repeating it line by line here is a second review of
- * something already reviewed, and every row is one more thing between
- * a decided sender and Paystack.
+ * The sender's own name and email, kept on this phone after a payment so
+ * the next gift is one tap shorter. Only the sender's details, never the
+ * recipient's; anyone can overwrite them in the fields.
+ */
+const SENDER_KEY = "sendebun.sender";
+
+function readSender(): string {
+  try {
+    return window.localStorage.getItem(SENDER_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function saveSender(name: string, email: string): void {
+  try {
+    window.localStorage.setItem(SENDER_KEY, JSON.stringify({ name, email }));
+  } catch {
+    // Private mode or storage off: they type it again next time.
+  }
+}
+
+function parseSender(raw: string): { name: string; email: string } {
+  try {
+    const v = JSON.parse(raw) as { name?: unknown; email?: unknown };
+    return {
+      name: typeof v.name === "string" ? v.name : "",
+      email: typeof v.email === "string" ? v.email : "",
+    };
+  } catch {
+    return { name: "", email: "" };
+  }
+}
+
+const noSubscription = () => () => undefined;
+
+/**
+ * Checkout: its own screen after the message (Theo, 2 Dec: keep the
+ * message and the money apart). What they're sending and to whom, at a
+ * glance, then who's paying and the Pay button. The sender's details are
+ * remembered on this phone, so a returning sender only checks and taps.
  */
 export function ReviewAndPay({
   gift,
   city = null,
   message,
   onBack,
+  onUseText,
 }: {
   gift: GiftCatalogItem;
   /** Recipient's city slug; the API refuses a shop gift without one. */
   city?: string | null;
   message: MessageDraft;
+  /** Back to the message, with everything kept. */
   onBack: () => void;
+  /** A recording that won't save: switch to a written message instead. */
+  onUseText: () => void;
 }) {
-  const [senderName, setSenderName] = useState("");
-  const [senderEmail, setSenderEmail] = useState("");
+  const saved = parseSender(useSyncExternalStore(noSubscription, readSender, () => ""));
+  // null until typed in: until then the details saved on this phone show.
+  const [nameInput, setSenderName] = useState<string | null>(null);
+  const [emailInput, setSenderEmail] = useState<string | null>(null);
+  const senderName = nameInput ?? saved.name;
+  const senderEmail = emailInput ?? saved.email;
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +100,7 @@ export function ReviewAndPay({
           giftTemplateId: gift.id,
           recipientCity: city ?? undefined,
           recipientName: message.recipientName.trim(),
-          recipientPhone: message.recipientPhone.trim(),
+          recipientPhone: normalizePhone(message.recipientPhone),
           senderName: senderName.trim(),
           senderEmail: senderEmail.trim(),
           // Text left over from the Write tab isn't sent with a recording:
@@ -83,6 +126,7 @@ export function ReviewAndPay({
       // leaving the page; Paystack returns the sender to
       // WEB_APP_BASE_URL's configured callback once they've paid (or
       // abandoned), independent of this component's lifecycle.
+      saveSender(senderName.trim(), senderEmail.trim());
       track("checkout_started", { flow: "gift" });
       window.location.href = result.checkoutUrl;
     } catch (e) {
@@ -100,94 +144,48 @@ export function ReviewAndPay({
       <button
         type="button"
         onClick={onBack}
-        className="mb-5 self-start text-xs tracking-wide transition-colors hover:text-[color:var(--cream)]"
+        className="mb-4 self-start text-[13px] font-bold underline-offset-4 hover:underline"
         style={{ color: "var(--cream-dim)" }}
       >
         ← Back to your message
       </button>
 
-      <div className="pb-7">
-        <h1 className="font-display text-3xl leading-tight font-normal" style={{ color: "var(--cream)" }}>
-          Last step.
+      <section aria-labelledby="pay-heading" className="flex flex-col gap-4 pb-48">
+        <h1 id="pay-heading" className="font-display text-[38px] leading-none" style={{ color: "var(--cream)" }}>
+          Check and <em>pay</em>
         </h1>
-        <p className="mt-2 text-sm" style={{ color: "var(--cream-dim)" }}>
-          We need these for your receipt.
-        </p>
-      </div>
 
-      <div className="flex flex-col gap-8 pb-40">
-        <section
-          className="flex flex-col gap-3 border p-4"
-          style={{ borderColor: "var(--border)" }}
-        >
-          <SummaryRow label="Sending" value={gift.name} />
-          <SummaryRow
-            label="To"
-            value={`${message.recipientName} · ${message.recipientPhone}`}
-          />
-          {message.sendTiming === "scheduled" && message.scheduledFor && (
-            <SummaryRow
-              label="Arrives"
-              value={new Date(message.scheduledFor).toLocaleString("en-NG", {
-                dateStyle: "medium",
-                timeStyle: "short",
-              })}
-            />
-          )}
-          {/* The fee is its own line on purpose: the gift costs what it
-              costs at the counter, and the sender can see that. */}
-          <div
-            className="mt-1 flex flex-col gap-2 border-t pt-3"
-            style={{ borderColor: "var(--border)" }}
-          >
-            <SummaryRow label="Gift" value={formatNaira(gift.basePrice)} />
-            {gift.deliveryFee > 0 && (
-              <SummaryRow label="Delivery to their door" value={formatNaira(gift.deliveryFee)} />
-            )}
-            {gift.serviceFee > 0 && (
-              <SummaryRow label="Service fee" value={formatNaira(gift.serviceFee)} />
-            )}
-          </div>
-          {gift.deliveryType === FulfillmentType.Physical &&
-            (message.knowsAddress ? (
-              <SummaryRow
-                label="Delivering to"
-                value={`${message.deliveryAddress.trim()}, ${message.deliveryArea.trim()}`}
-              />
-            ) : (
-              // Answers the question every sender of a hamper has: "but I
-              // didn't give an address". They don't need one.
-              <p className="text-xs leading-relaxed" style={{ color: "var(--cream-dim)" }}>
-                No address needed from you. {message.recipientName || "They"} will tell us where to bring it when they
-                open the gift — the surprise stays intact.
-              </p>
-            ))}
-          <div
-            className="flex items-baseline justify-between border-t pt-3"
-            style={{ borderColor: "var(--border)" }}
-          >
-            <span className="text-xs uppercase tracking-wide" style={{ color: "var(--gold-dim)" }}>
-              Total
+        <div className="flex items-center gap-3 rounded-[24px] p-3" style={{ background: "var(--panel)" }}>
+          <GiftArt item={gift} className="size-14 shrink-0 rounded-full" />
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-[15px] font-bold" style={{ color: "var(--cream)" }}>
+              {gift.name}
             </span>
-            <span className="font-display text-2xl" style={{ color: "var(--gold-light)" }}>
-              {formatNaira(gift.totalPrice)}
+            <span className="truncate text-[13px]" style={{ color: "var(--cream-dim)" }}>
+              To {message.recipientName.trim()} · {normalizePhone(message.recipientPhone)}
+            </span>
+            <span className="text-[13px]" style={{ color: "var(--gold-light)" }}>
+              {message.messageType === "text" ? "Written message" : message.messageType === "voice" ? "Voice note" : "Video message"}
             </span>
           </div>
-        </section>
+        </div>
 
-        <section className="flex flex-col gap-4">
+        <h2 className="font-display pt-2 text-[26px] leading-none" style={{ color: "var(--cream)" }}>
+          You
+        </h2>
+        <div className="grid grid-cols-2 gap-3">
           <Field label="Your name">
             <input
               value={senderName}
               onChange={(e) => setSenderName(e.target.value)}
               maxLength={200}
               placeholder="Segun"
-              className="w-full border-0 border-b bg-transparent py-2 text-sm outline-none"
-              style={{ borderColor: "var(--border-strong)", color: "var(--cream)" }}
+              autoComplete="name"
+              className={FIELD}
             />
           </Field>
           <Field
-            label="Your email"
+            label="Email, for your receipt"
             error={
               touched && senderEmail.trim().length > 0 && !emailIsValid
                 ? "That doesn't look like a valid email"
@@ -200,21 +198,43 @@ export function ReviewAndPay({
               onChange={(e) => setSenderEmail(e.target.value)}
               onBlur={() => setTouched(true)}
               placeholder="you@example.com"
-              className="w-full border-0 border-b bg-transparent py-2 text-sm outline-none"
-              style={{ borderColor: "var(--border-strong)", color: "var(--cream)" }}
+              autoComplete="email"
+              inputMode="email"
+              className={FIELD}
             />
           </Field>
-          <p className="text-[11px] leading-relaxed" style={{ color: "var(--cream-faint)" }}>
-            Your receipt goes here. We don&rsquo;t share it with the recipient.
-          </p>
-        </section>
-      </div>
+        </div>
+
+        <div className="flex flex-col gap-2 rounded-[24px] p-4" style={{ background: "var(--panel)" }}>
+          {/* The fee is its own line on purpose: the gift costs what it
+              costs at the counter, and the sender can see that. */}
+          <SummaryRow label="Gift" value={formatNaira(gift.basePrice)} />
+          {gift.deliveryFee > 0 && <SummaryRow label="Delivery to their door" value={formatNaira(gift.deliveryFee)} />}
+          {gift.serviceFee > 0 && <SummaryRow label="Service fee" value={formatNaira(gift.serviceFee)} />}
+          {gift.deliveryType === FulfillmentType.Physical && !message.knowsAddress && (
+            // Answers the question every sender of a hamper has: "but I
+            // didn't give an address". They don't need one.
+            <p className="text-xs leading-relaxed" style={{ color: "var(--cream-dim)" }}>
+              {message.recipientName.trim() || "They"} add the address when they open it. The surprise stays intact.
+            </p>
+          )}
+          <div className="flex items-baseline justify-between border-t pt-2.5" style={{ borderColor: "var(--border)" }}>
+            <span className="text-sm font-bold" style={{ color: "var(--cream)" }}>
+              Total
+            </span>
+            <span className="font-display text-[28px] leading-none" style={{ color: "var(--gold)" }}>
+              {formatNaira(gift.totalPrice)}
+            </span>
+          </div>
+        </div>
+      </section>
 
       <div
-        className="fixed inset-x-0 bottom-0 border-t px-7 pt-4"
+        className="fixed inset-x-0 bottom-0 z-30 border-t px-5 pt-4"
         style={{
           borderColor: "var(--border)",
-          background: "rgba(var(--sendebun-background-rgb), 0.95)",
+          background: "rgba(var(--sendebun-background-rgb), 0.96)",
+          backdropFilter: "blur(16px)",
           paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.25rem)",
         }}
       >
@@ -227,7 +247,7 @@ export function ReviewAndPay({
               {message.messageType !== "text" && message.recordedMedia && (
                 <>
                   {" "}
-                  <button type="button" onClick={onBack} className="underline underline-offset-2">
+                  <button type="button" onClick={onUseText} className="underline underline-offset-2">
                     Write your message instead
                   </button>
                 </>
@@ -255,7 +275,7 @@ export function ReviewAndPay({
             type="button"
             onClick={() => void handlePay()}
             disabled={!canSubmit || submitting}
-            className="w-full py-3.5 text-sm font-medium tracking-wide disabled:opacity-40"
+            className="min-h-14 w-full text-base disabled:opacity-40"
             style={{ background: "var(--action)", color: "var(--ink)" }}
           >
             {submitting
@@ -291,8 +311,8 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-xs" style={{ color: "var(--cream-dim)" }}>
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-[13px] font-bold" style={{ color: "var(--cream-dim)" }}>
         {label}
       </span>
       {children}
@@ -304,3 +324,7 @@ function Field({
     </label>
   );
 }
+
+/** A white, rounded field. 16px text, so iOS doesn't zoom in on focus. */
+export const FIELD =
+  "w-full min-w-0 rounded-2xl border-2 border-transparent bg-white px-4 py-3 text-base text-[#14281D] outline-none placeholder:text-[#6B8578] focus:border-[#F9A602]";

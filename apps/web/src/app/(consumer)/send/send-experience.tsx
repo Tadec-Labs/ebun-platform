@@ -11,7 +11,7 @@ import { OCCASIONS as OCCASION_LIST, type OccasionId } from "@/lib/occasions";
 
 import { CityBar, CityScreen, ElsewhereNote } from "./city-picker";
 import { Compose, type MessageDraft } from "./compose";
-import { AdirePattern, AdireScreen, BandHeader, Sheet } from "./adire";
+import { Band, BandHeader, PartyScreen, Stage } from "./look";
 import { GiftDetails, RevealPreview, RevealTeaser, SelectionBar } from "./gift-panel";
 import { GiftGrid } from "./gift-picker";
 import { ReviewAndPay } from "./review-and-pay";
@@ -73,14 +73,12 @@ function rememberCity(slug: string | null): void {
   }
 }
 
-const PHASES: { id: Phase; label: string }[] = [
-  { id: "gift", label: "Gift" },
-  { id: "compose", label: "Message" },
-  { id: "pay", label: "Pay" },
-];
-
 /**
- * Three steps, down from four.
+ * Three steps: pick a gift, the message, then checkout (kept apart from
+ * the message on purpose, Theo 2 Dec). For a group gift, "pay" is the
+ * group set-up screen instead.
+ *
+ * Earlier history: three steps, down from four.
  *
  * The flow this replaces opened on an occasion picker, which was a full
  * gate that collected nothing — CreateOrderDto has no occasion field,
@@ -134,7 +132,6 @@ export function SendExperience({
     message: EMPTY_MESSAGE,
     group: false,
   });
-  const currentPhaseIndex = PHASES.findIndex((item) => item.id === phase);
   const citiesFailed = loadedCities === null;
   const cities = loadedCities ?? [];
 
@@ -211,26 +208,25 @@ export function SendExperience({
       // Carry the moment into the message prompt where the two lists overlap.
       const occasion =
         moment && (MESSAGE_OCCASIONS as readonly string[]).includes(moment) ? (moment as OccasionId) : null;
-      setDraft((prev) => ({ ...prev, gift, occasion: prev.occasion ?? occasion }));
+      setDraft((prev) => ({ ...prev, gift, occasion: occasion ?? prev.occasion }));
       setPhase("compose");
     };
     return (
-      <AdireScreen>
+      <PartyScreen>
         {/* A slim band: logo, step, their city. The gifts start right under it. */}
-        <div className="relative">
-          <AdirePattern />
-          <div className="relative mx-auto w-full max-w-[1328px] px-6 pt-5 pb-5 lg:px-12 lg:pb-6">
+        <Band>
+          <div className="mx-auto w-full max-w-[1328px] px-5 pt-4 pb-2 lg:px-12">
             {/* Laptops: one row, the city in the middle. Phones: the city on its own line. */}
             <BandHeader
               companiesOpen={companiesOpen}
               middle={<CityBar label={cityName ?? "anywhere in Nigeria"} onChange={() => chooseCity(null)} />}
             />
-            <div className="pt-4 lg:hidden">
+            <div className="pt-3 lg:hidden">
               <CityBar label={cityName ?? "anywhere in Nigeria"} onChange={() => chooseCity(null)} />
             </div>
           </div>
-        </div>
-        <Sheet labelledBy="gifts-heading" innerClassName="max-w-[1280px]">
+        </Band>
+        <Stage labelledBy="gifts-heading" innerClassName="max-w-[1280px]">
           {/* Laptops: grid on the left, the decision on the right, kept in view. */}
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-10 xl:grid-cols-[minmax(0,1fr)_400px]">
             <div className="flex min-w-0 flex-col">
@@ -270,42 +266,23 @@ export function SendExperience({
               )}
             </aside>
           </div>
-        </Sheet>
+        </Stage>
         <SelectionBar item={pick} onContinue={() => pick && continueWith(pick)} />
-      </AdireScreen>
+      </PartyScreen>
     );
   }
 
-  // The message and pay steps: the same green band and ivory sheet as
-  // step 1, so the journey reads as one place. The form itself stays
-  // phone-width on every screen, where a form reads best.
+  // Message and pay: the same amber band as step 1, so the journey
+  // reads as one place. The form stays phone-width on every screen,
+  // where a form reads best.
   return (
-    <AdireScreen>
-      <div className="relative">
-        <AdirePattern />
-        <div className="relative mx-auto w-full max-w-[1328px] px-6 pt-5 pb-5 lg:px-12">
-          <BandHeader companiesOpen={false} step={phase === "compose" ? 2 : 3} confirmLeave />
-          <ol className="mx-auto mt-5 grid max-w-[480px] grid-cols-3 gap-1.5" aria-label="Send a gift progress">
-            {PHASES.map((item, index) => {
-              const isCurrent = index === currentPhaseIndex;
-              const isComplete = index < currentPhaseIndex;
-              return (
-                <li key={item.id}>
-                  <span className="sr-only">
-                    {item.label}: {isComplete ? "complete" : isCurrent ? "current step" : "upcoming"}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="block h-1 rounded-full"
-                    style={{ background: isCurrent || isComplete ? "#E4B454" : "#2E6B55" }}
-                  />
-                </li>
-              );
-            })}
-          </ol>
+    <PartyScreen>
+      <Band>
+        <div className="mx-auto w-full max-w-[1328px] px-5 pt-4 pb-2 lg:px-12">
+          <BandHeader companiesOpen={false} step={phase === "pay" ? 3 : 2} confirmLeave />
         </div>
-      </div>
-      <Sheet innerClassName="max-w-[440px] md:max-w-[480px]">
+      </Band>
+      <Stage innerClassName="max-w-[440px] md:max-w-[480px]">
       {phase === "compose" && draft.gift && (
         <Compose
           gift={draft.gift}
@@ -313,7 +290,6 @@ export function SendExperience({
           draft={draft.message}
           occasion={draft.occasion}
           onChangeDraft={(message) => setDraft((prev) => ({ ...prev, message }))}
-          onChangeOccasion={(occasion) => setDraft((prev) => ({ ...prev, occasion }))}
           onChangeGift={() => setPhase("gift")}
           allowScheduling={allowScheduling}
           allowRecordings={allowRecordings}
@@ -324,19 +300,24 @@ export function SendExperience({
         />
       )}
 
-      {phase === "pay" && draft.gift && draft.group && (
-        <StartGroupGift gift={draft.gift} message={draft.message} onBack={() => setPhase("compose")} />
-      )}
-
       {phase === "pay" && draft.gift && !draft.group && (
         <ReviewAndPay
           gift={draft.gift}
           city={recipientCity}
           message={draft.message}
           onBack={() => setPhase("compose")}
+          onUseText={() => {
+            setDraft((prev) => ({ ...prev, message: { ...prev.message, messageType: "text", recordedMedia: null } }));
+            setPhase("compose");
+          }}
         />
       )}
-      </Sheet>
-    </AdireScreen>
+
+      {phase === "pay" && draft.gift && draft.group && (
+        <StartGroupGift gift={draft.gift} message={draft.message} onBack={() => setPhase("compose")} />
+      )}
+
+      </Stage>
+    </PartyScreen>
   );
 }

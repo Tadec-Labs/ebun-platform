@@ -18,8 +18,11 @@ export function BrandLogo({
   size = "md",
   wordmark = true,
   href = "/",
+  onAmber = false,
 }: {
   size?: "sm" | "md";
+  /** On the amber band: the whole wordmark in forest green (ivory and amber vanish on amber). */
+  onAmber?: boolean;
   wordmark?: boolean;
   /** Where the logo goes when tapped — the front door (/, which opens /send) by default; null for a plain, unlinked logo. */
   href?: string | null;
@@ -40,8 +43,8 @@ export function BrandLogo({
           className={`font-bold tracking-tight ${size === "sm" ? "text-lg" : "text-xl"}`}
           style={{ fontFamily: "var(--font-dm-sans), system-ui, sans-serif" }}
         >
-          <span style={{ color: "var(--sendebun-text, #F5F1E7)" }}>Send</span>
-          <span style={{ color: "var(--sendebun-amber, #FFAE00)" }}>Ebun</span>
+          <span style={{ color: onAmber ? "#03432A" : "var(--sendebun-text, #F5F1E7)" }}>Send</span>
+          <span style={{ color: onAmber ? "#03432A" : "var(--sendebun-amber, #FFAE00)" }}>Ebun</span>
         </span>
       )}
     </span>

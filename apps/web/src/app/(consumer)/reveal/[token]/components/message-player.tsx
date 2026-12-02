@@ -37,7 +37,7 @@ export function MessagePlayer({ message, senderName }: MessagePlayerProps) {
             A note from {senderName}
           </p>
         )}
-        <p className="font-display text-xl italic leading-snug" style={{ color: "var(--cream)" }}>
+        <p className="text-xl leading-relaxed font-medium" style={{ color: "var(--cream)" }}>
           &ldquo;{message.text}&rdquo;
         </p>
       </div>
@@ -62,7 +62,7 @@ export function MessagePlayer({ message, senderName }: MessagePlayerProps) {
         <VoiceMessage url={message.playbackUrl} durationSecs={message.durationSecs ?? 0} />
       )}
       {message.text && (
-        <p className="font-display text-lg italic leading-snug" style={{ color: "var(--cream)" }}>
+        <p className="text-lg leading-relaxed font-medium" style={{ color: "var(--cream)" }}>
           &ldquo;{message.text}&rdquo;
         </p>
       )}

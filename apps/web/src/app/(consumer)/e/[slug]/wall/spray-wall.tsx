@@ -109,7 +109,7 @@ export function SprayWall({
               {current.name}
             </p>
             {current.message && (
-              <p className="font-display max-w-[52vw] text-[2.6vw] leading-snug italic" style={{ color: "var(--gold-champagne, #F3E2BC)" }}>
+              <p className="font-display max-w-[52vw] text-[2.6vw] leading-snug" style={{ color: "var(--gold-champagne, #F3E2BC)" }}>
                 &ldquo;{current.message}&rdquo;
               </p>
             )}

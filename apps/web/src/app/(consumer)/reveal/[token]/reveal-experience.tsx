@@ -12,7 +12,7 @@ import { GiftMark, LockGlyph } from "@/components/icons";
 import { MessagePlayer } from "./components/message-player";
 import { GroupLines } from "./components/group-lines";
 import { PickupBookingPanel } from "./components/pickup-booking";
-import { ScratchPanel } from "./components/scratch-panel";
+import { PeelPanel } from "./components/peel-panel";
 import { ChooseScreen, ThanksPanel } from "./components/company-gift";
 import { track } from "@/lib/analytics";
 
@@ -434,9 +434,9 @@ function RevealScreen({
 
   return (
     <div className="flex flex-1 flex-col gap-6 pt-4">
-      <ScratchPanel className="min-h-[360px] flex-1" onRevealed={onScratched}>
+      <PeelPanel className="min-h-[360px] flex-1 overflow-hidden rounded-[28px]" onRevealed={onScratched}>
         {content}
-      </ScratchPanel>
+      </PeelPanel>
 
       {scratched && (
         <div className="flex flex-col gap-3">
