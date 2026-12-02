@@ -11,6 +11,7 @@ import {
 import { GiftMark } from "@/components/icons";
 import { formatNaira } from "@/lib/format-money";
 import { availableIn, type GiftCatalogItem } from "@/lib/gifts/types";
+import { GiftStack } from "./gift-stack";
 import { AMBER, CARD, CARD_INK, CARD_MUTED, FOREST, LINE, MINT, NIGHT, SUN, TILE } from "./look";
 
 type Category = GiftCatalogItem["category"];
@@ -79,6 +80,9 @@ export function GiftGrid({
   interlude?: ReactNode;
 }) {
   const [smallOnly, setSmallOnly] = useState(false);
+  /** Phones only: the swipeable stack (default) or the full grid. */
+  const [phoneView, setPhoneView] = useState<"stack" | "grid">("stack");
+  const stacked = phoneView === "stack";
 
   // Only moments some gift is tagged for; fixed order from the shared list.
   const moments = useMemo(
@@ -144,6 +148,25 @@ export function GiftGrid({
         </div>
       )}
 
+      {shown.length > 1 && (
+        <button
+          type="button"
+          onClick={() => setPhoneView(stacked ? "grid" : "stack")}
+          className="mt-3 self-end text-sm font-bold underline underline-offset-4 md:hidden"
+          style={{ color: SUN }}
+        >
+          {stacked ? `See all ${shown.length}` : "Swipe through them"}
+        </button>
+      )}
+
+      {stacked && shown.length > 0 && (
+        <div className="mt-6 md:hidden">
+          {/* Remounted when the order changes, so a new moment starts from its first gift. */}
+          <GiftStack key={`${moment ?? "any"}-${smallOnly}`} items={shown} city={city} selectedId={selectedId} onSelect={onSelect} />
+          {interlude && <div className="mt-8">{interlude}</div>}
+        </div>
+      )}
+
       {catalog.length === 0 ? (
         title ? null : <p className="mt-6 rounded-3xl border p-6 text-center text-sm leading-relaxed" style={{ borderColor: LINE, color: MINT }}>
           {/* Two different problems, two different fixes: nothing on sale vs. a failed load. */}
@@ -161,14 +184,14 @@ export function GiftGrid({
           </button>
         </p>
       ) : (
-        <ul className="mt-12 grid grid-cols-2 gap-x-3 gap-y-12 sm:gap-x-4 md:grid-cols-3">
+        <ul className={`mt-12 grid-cols-2 gap-x-3 gap-y-12 sm:gap-x-4 md:grid md:grid-cols-3 ${stacked ? "hidden" : "grid"}`}>
           {shown.map((item, i) => (
             <Fragment key={item.id}>
               <li className="min-w-0">
                 <GiftCard item={item} city={city} selected={item.id === selectedId} onSelect={() => onSelect(item)} />
               </li>
               {/* After two rows: 4 cards on phones (2 across), 6 on tablets (3 across). */}
-              {interlude && i === 3 && shown.length > 4 && <li className="col-span-2 md:hidden">{interlude}</li>}
+              {interlude && !stacked && i === 3 && shown.length > 4 && <li className="col-span-2 md:hidden">{interlude}</li>}
               {interlude && i === 5 && shown.length > 6 && (
                 <li className="hidden md:col-span-3 md:block lg:hidden">{interlude}</li>
               )}
@@ -178,7 +201,7 @@ export function GiftGrid({
       )}
 
       {/* Too few gifts for two rows: the interlude simply follows the grid. */}
-      {interlude && shown.length > 0 && shown.length <= 4 && <div className="mt-8 md:hidden">{interlude}</div>}
+      {interlude && !stacked && shown.length > 0 && shown.length <= 4 && <div className="mt-8 md:hidden">{interlude}</div>}
       {interlude && shown.length > 0 && shown.length <= 6 && <div className="mt-8 hidden md:block lg:hidden">{interlude}</div>}
     </section>
   );

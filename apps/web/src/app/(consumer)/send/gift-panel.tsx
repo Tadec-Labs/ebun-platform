@@ -24,7 +24,7 @@ import { describeCollection, GiftArt, makerLabel } from "./gift-picker";
 const STEPS = [
   "You pick a gift and add a message: written, voice or video",
   "You send them a private link on WhatsApp",
-  "They scratch to reveal it, then hear from you",
+  "They peel it open, then hear from you",
 ] as const;
 
 /**
@@ -71,7 +71,7 @@ function RevealMock({ compact = false }: { compact?: boolean }) {
         <svg width={compact ? 12 : 24} height={compact ? 12 : 24} viewBox="0 0 24 24" fill="none" stroke={CARD_INK} strokeWidth="2" strokeLinecap="round">
           <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />
         </svg>
-        Scratch to reveal
+        Peel to open
       </div>
       <span
         className={`flex items-center gap-1 rounded-full font-medium ${compact ? "px-1.5 py-0.5 text-[6.5px]" : "px-3 py-1.5 text-[12px]"}`}
@@ -149,7 +149,7 @@ export function RevealTeaser() {
           The best part
         </p>
         <p className="font-display text-[22px] leading-[1.05]" style={{ color: CARD_INK }}>
-          They scratch to reveal it, then hear from you.
+          They peel it open, then hear from you.
         </p>
         <details className="group text-[13px]">
           <summary className="cursor-pointer list-none font-semibold underline underline-offset-4" style={{ color: FOREST }}>
