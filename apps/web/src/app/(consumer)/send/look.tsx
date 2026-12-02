@@ -93,8 +93,8 @@ export function BandHeader({
   logoHref?: string;
   /** Laptops only: something for the middle of the row (the gift list puts the city here). */
   middle?: ReactNode;
-  /** Which of the two steps this is. */
-  step?: 1 | 2;
+  /** Which of the three steps this is: gift, message, pay. */
+  step?: 1 | 2 | 3;
   /** Past step 1 the logo asks first, so a stray tap can't throw away a draft. */
   confirmLeave?: boolean;
 }) {
@@ -124,11 +124,11 @@ export function BandHeader({
   );
 }
 
-/** Two short bars: pick a gift, then message and pay. */
-export function StepDots({ step }: { step: 1 | 2 }) {
+/** Three short bars: pick a gift, the message, then pay. */
+export function StepDots({ step }: { step: 1 | 2 | 3 }) {
   return (
-    <span role="img" aria-label={`Step ${step} of 2`} className="flex w-16 gap-1.5">
-      {[1, 2].map((n) => (
+    <span role="img" aria-label={`Step ${step} of 3`} className="flex w-20 gap-1.5">
+      {[1, 2, 3].map((n) => (
         <span
           key={n}
           className="h-1.5 flex-1 rounded-full"

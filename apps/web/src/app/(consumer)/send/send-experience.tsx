@@ -74,9 +74,9 @@ function rememberCity(slug: string | null): void {
 }
 
 /**
- * Two steps: pick a gift, then say something and pay. ("pay" is now only
- * the group gift's set-up screen; paying alone happens at the bottom of
- * the message screen, see review-and-pay.tsx.)
+ * Three steps: pick a gift, the message, then checkout (kept apart from
+ * the message on purpose, Theo 2 Dec). For a group gift, "pay" is the
+ * group set-up screen instead.
  *
  * Earlier history: three steps, down from four.
  *
@@ -279,7 +279,7 @@ export function SendExperience({
     <PartyScreen>
       <Band>
         <div className="mx-auto w-full max-w-[1328px] px-5 pt-4 pb-2 lg:px-12">
-          <BandHeader companiesOpen={false} step={2} confirmLeave />
+          <BandHeader companiesOpen={false} step={phase === "pay" ? 3 : 2} confirmLeave />
         </div>
       </Band>
       <Stage innerClassName="max-w-[440px] md:max-w-[480px]">
@@ -297,20 +297,19 @@ export function SendExperience({
           groupMode={draft.group}
           onChangeGroupMode={(group) => setDraft((prev) => ({ ...prev, group }))}
           onContinue={() => setPhase("pay")}
-          payment={(ready, hint) =>
-            draft.gift && (
-              <ReviewAndPay
-                gift={draft.gift}
-                city={recipientCity}
-                message={draft.message}
-                messageReady={ready}
-                messageHint={hint}
-                onUseText={() =>
-                  setDraft((prev) => ({ ...prev, message: { ...prev.message, messageType: "text", recordedMedia: null } }))
-                }
-              />
-            )
-          }
+        />
+      )}
+
+      {phase === "pay" && draft.gift && !draft.group && (
+        <ReviewAndPay
+          gift={draft.gift}
+          city={recipientCity}
+          message={draft.message}
+          onBack={() => setPhase("compose")}
+          onUseText={() => {
+            setDraft((prev) => ({ ...prev, message: { ...prev.message, messageType: "text", recordedMedia: null } }));
+            setPhase("compose");
+          }}
         />
       )}
 

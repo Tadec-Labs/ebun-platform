@@ -8,6 +8,7 @@ import { formatNaira } from "@/lib/format-money";
 import { track } from "@/lib/analytics";
 import type { GiftCatalogItem } from "@/lib/gifts/types";
 import { normalizePhone, type MessageDraft } from "./compose";
+import { GiftArt } from "./gift-picker";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -49,28 +50,24 @@ function parseSender(raw: string): { name: string; email: string } {
 const noSubscription = () => () => undefined;
 
 /**
- * The bottom of the message screen: who's paying, what it costs, and
- * the Pay button. It used to be a step of its own ("Last step."), but
- * the sender had just seen the gift, the price and the reveal; a third
- * screen only repeated them. Merged, the whole send is two screens:
- * pick a gift, then say something and pay.
+ * Checkout: its own screen after the message (Theo, 2 Dec: keep the
+ * message and the money apart). What they're sending and to whom, at a
+ * glance, then who's paying and the Pay button. The sender's details are
+ * remembered on this phone, so a returning sender only checks and taps.
  */
 export function ReviewAndPay({
   gift,
   city = null,
   message,
-  messageReady,
-  messageHint,
+  onBack,
   onUseText,
 }: {
   gift: GiftCatalogItem;
   /** Recipient's city slug; the API refuses a shop gift without one. */
   city?: string | null;
   message: MessageDraft;
-  /** The recipient and message above are complete. */
-  messageReady: boolean;
-  /** What's missing above, in a line, when it isn't. */
-  messageHint: string;
+  /** Back to the message, with everything kept. */
+  onBack: () => void;
   /** A recording that won't save: switch to a written message instead. */
   onUseText: () => void;
 }) {
@@ -85,7 +82,7 @@ export function ReviewAndPay({
   const [error, setError] = useState<string | null>(null);
 
   const emailIsValid = EMAIL_PATTERN.test(senderEmail.trim());
-  const canSubmit = messageReady && senderName.trim().length > 0 && emailIsValid;
+  const canSubmit = senderName.trim().length > 0 && emailIsValid;
 
   async function handlePay() {
     if (!canSubmit || submitting) return;
@@ -144,8 +141,36 @@ export function ReviewAndPay({
 
   return (
     <>
+      <button
+        type="button"
+        onClick={onBack}
+        className="mb-4 self-start text-[13px] font-bold underline-offset-4 hover:underline"
+        style={{ color: "var(--cream-dim)" }}
+      >
+        ← Back to your message
+      </button>
+
       <section aria-labelledby="pay-heading" className="flex flex-col gap-4 pb-48">
-        <h2 id="pay-heading" className="font-display text-[30px] leading-none" style={{ color: "var(--cream)" }}>
+        <h1 id="pay-heading" className="font-display text-[38px] leading-none" style={{ color: "var(--cream)" }}>
+          Check and <em>pay</em>
+        </h1>
+
+        <div className="flex items-center gap-3 rounded-[24px] p-3" style={{ background: "var(--panel)" }}>
+          <GiftArt item={gift} className="size-14 shrink-0 rounded-full" />
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-[15px] font-bold" style={{ color: "var(--cream)" }}>
+              {gift.name}
+            </span>
+            <span className="truncate text-[13px]" style={{ color: "var(--cream-dim)" }}>
+              To {message.recipientName.trim()} · {normalizePhone(message.recipientPhone)}
+            </span>
+            <span className="text-[13px]" style={{ color: "var(--gold-light)" }}>
+              {message.messageType === "text" ? "Written message" : message.messageType === "voice" ? "Voice note" : "Video message"}
+            </span>
+          </div>
+        </div>
+
+        <h2 className="font-display pt-2 text-[26px] leading-none" style={{ color: "var(--cream)" }}>
           You
         </h2>
         <div className="grid grid-cols-2 gap-3">
@@ -246,11 +271,6 @@ export function ReviewAndPay({
             </Link>
             .
           </p>
-          {!messageReady && !error && (
-            <p className="mb-2 text-center text-xs font-bold" style={{ color: "var(--gold-light)" }}>
-              {messageHint}
-            </p>
-          )}
           <button
             type="button"
             onClick={() => void handlePay()}

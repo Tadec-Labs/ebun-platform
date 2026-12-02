@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { FulfillmentType } from "@ebun/types";
 import { API_BASE_URL } from "@/lib/api-config";
 import type { RecordedMedia } from "@/lib/media-recording/use-media-recorder";
@@ -82,7 +82,6 @@ export function Compose({
   groupMode = false,
   onChangeGroupMode,
   onContinue,
-  payment,
 }: {
   gift: GiftCatalogItem;
   /** Recipient's city: only areas shops there deliver to are offered. */
@@ -99,13 +98,6 @@ export function Compose({
   groupMode?: boolean;
   onChangeGroupMode?: (on: boolean) => void;
   onContinue: () => void;
-  /**
-   * The pay section, rendered under the message on the same screen when
-   * the sender pays alone (see review-and-pay.tsx). Given whether the
-   * message is complete, and what's missing if not. Absent for a group
-   * gift, which keeps its own next step.
-   */
-  payment?: (ready: boolean, hint: string) => ReactNode;
 }) {
   // A group gift carries the organiser's written note; voice and video
   // ride on a single sender's order, so the tabs step aside here.
@@ -147,11 +139,6 @@ export function Compose({
   // are switched off mid-draft, recording mode can't be reached anyway.
   const readyForPayment =
     canContinue && (!isRecordingMode || (allowRecordings && draft.recordedMedia !== null));
-  const hint = !canContinue
-    ? "Add their name and WhatsApp number"
-    : isRecordingMode && !draft.recordedMedia
-      ? "Record your message, or switch to Write"
-      : "";
 
   return (
     <>
@@ -239,7 +226,7 @@ export function Compose({
         Who&rsquo;s it <em>for?</em>
       </h1>
 
-      <div className={`flex flex-col gap-8 ${payment && !groupMode ? "pb-8" : "pb-44"}`}>
+      <div className="flex flex-col gap-8 pb-44">
         <section className="grid grid-cols-[1fr_1.3fr] gap-3">
           <Field label="Their name">
             <input
@@ -481,9 +468,6 @@ export function Compose({
         )}
       </div>
 
-      {payment && !groupMode ? (
-        payment(readyForPayment, hint)
-      ) : (
       <div
         className="fixed inset-x-0 bottom-0 z-30 border-t px-5 pt-4"
         style={{
@@ -515,7 +499,6 @@ export function Compose({
           )}
         </div>
       </div>
-      )}
     </>
   );
 }
