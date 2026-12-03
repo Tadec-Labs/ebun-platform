@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { FulfillmentType, OrderStatus, RedemptionStatus } from '@ebun/types';
 import { RevealService } from './reveal.service';
@@ -624,6 +625,54 @@ describe('RevealService', () => {
       });
     });
 
+    it('reveal view of a claimed online voucher carries the code, redeemUrl and redeemNote', async () => {
+      orders.findByRevealToken.mockResolvedValue(
+        makeOrder({ status: OrderStatus.RevealOpened }),
+      );
+      gifts.findById.mockResolvedValue({
+        id: 'template-1',
+        name: '₦2,000 off',
+        description: null,
+        image_url: null,
+        delivery_type: FulfillmentType.DigitalVoucher,
+        booking_style: 'online',
+        redeem_url: 'https://velisse.ng',
+        redeem_note: 'Enter the code at checkout.',
+      });
+      redemptions.findByOrderId.mockResolvedValue({
+        status: RedemptionStatus.Pending,
+        fallback_code: 'EBN-7K2-9XQ',
+        redemption_token: 'redemption-token-1',
+      });
+
+      const result = await sut.view('reveal-token-1');
+
+      expect(result.bookingStyle).toBe('online');
+      expect(result.redeemUrl).toBe('https://velisse.ng');
+      expect(result.redeemNote).toBe('Enter the code at checkout.');
+      expect(result.redemption?.fallbackCode).toBe('EBN-7K2-9XQ');
+    });
+
+    it('leaves redeemUrl off a gift that is collected in person', async () => {
+      orders.findByRevealToken.mockResolvedValue(
+        makeOrder({ status: OrderStatus.RevealOpened }),
+      );
+      gifts.findById.mockResolvedValue({
+        id: 'template-1',
+        name: 'Voucher',
+        description: null,
+        image_url: null,
+        delivery_type: FulfillmentType.DigitalVoucher,
+        booking_style: 'pickup',
+        redeem_url: 'https://stale.example',
+      });
+      redemptions.findByOrderId.mockResolvedValue(null);
+
+      const result = await sut.view('reveal-token-1');
+
+      expect(result.redeemUrl).toBeUndefined();
+    });
+
     describe('after collection', () => {
       beforeEach(() => {
         orders.findByRevealToken.mockResolvedValue(
@@ -930,6 +979,23 @@ describe('RevealService', () => {
       );
       // And emails the vendor, in case nobody is watching "Coming in".
       expect(alerts.newPickup).toHaveBeenCalledWith('order-1', 'vendor-1', at);
+    });
+
+    it('bookPickup refuses an online voucher', async () => {
+      gifts.findById.mockResolvedValue({
+        id: 'template-1',
+        name: '₦2,000 off',
+        description: null,
+        image_url: null,
+        delivery_type: FulfillmentType.DigitalVoucher,
+        booking_style: 'online',
+        redeem_url: 'https://velisse.ng',
+      });
+
+      await expect(
+        sut.bookPickup('reveal-token-1', 'vendor-1', IN_ONE_HOUR()),
+      ).rejects.toThrow(BadRequestException);
+      expect(orders.recordPickup).not.toHaveBeenCalled();
     });
 
     it('refuses a place that cannot hand over this gift', async () => {

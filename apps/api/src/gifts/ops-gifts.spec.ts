@@ -1,5 +1,9 @@
 import { PublicPhotosService } from '../storage/public-photos.service';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import {
+  BadRequestException,
+  INestApplication,
+  ValidationPipe,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -143,6 +147,63 @@ describe('OpsGiftsService', () => {
         seller({ vendors: { business_name: 'X', active: false } }),
       ]);
       expect((await sut.list())[0].notLiveBecause).toBe('no_partner');
+    });
+  });
+
+  describe('online vouchers', () => {
+    it('ops refuses online style without a redeem URL', async () => {
+      await expect(
+        sut.create(
+          { ...VALID_DTO, bookingStyle: 'online' } as never,
+          staff,
+          meta,
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('ops saves online style with an https URL and a note', async () => {
+      const view = await sut.create(
+        {
+          ...VALID_DTO,
+          bookingStyle: 'online',
+          redeemUrl: 'https://velisse.ng',
+          redeemNote: 'Enter the code at checkout.',
+        } as never,
+        staff,
+        meta,
+      );
+
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          booking_style: 'online',
+          redeem_url: 'https://velisse.ng',
+          redeem_note: 'Enter the code at checkout.',
+        }),
+      );
+      expect(view.redeemUrl).toBe('https://velisse.ng');
+      expect(view.redeemNote).toBe('Enter the code at checkout.');
+    });
+
+    it('ops refuses switching a gift to online when it has no link', async () => {
+      repository.findById.mockResolvedValue(row({ booking_style: 'pickup' }));
+
+      await expect(
+        sut.update(UUID, { bookingStyle: 'online' } as never, staff, meta),
+      ).rejects.toThrow(BadRequestException);
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('ops can switch to online when the gift already has a link', async () => {
+      repository.findById.mockResolvedValue(
+        row({ booking_style: 'pickup', redeem_url: 'https://velisse.ng' }),
+      );
+
+      await sut.update(UUID, { bookingStyle: 'online' } as never, staff, meta);
+
+      expect(repository.update).toHaveBeenCalledWith(UUID, {
+        booking_style: 'online',
+      });
     });
   });
 

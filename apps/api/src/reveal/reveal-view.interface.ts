@@ -41,6 +41,10 @@ export interface RevealView {
   giftImageUrl?: string | null;
   /** Collected gifts: 'pickup' ("when are you collecting?") or 'appointment' ("book your appointment"). */
   bookingStyle?: BookingStyle;
+  /** Online vouchers: the merchant's https shop link, shown as a button. */
+  redeemUrl?: string;
+  /** Online vouchers: one line on how to use the code there. */
+  redeemNote?: string;
   /** Collected gifts: the earliest bookable time is this many minutes from now (spa 6h, cinema 3h, food 0). */
   minNoticeMinutes?: number;
   /** Collected gifts: booked visits the shop marked "Didn't come". At 1 the page asks for a new time. */
