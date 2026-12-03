@@ -34,6 +34,8 @@ export interface RedemptionLookupRow extends RedemptionRow {
     status: OrderStatus;
     /** Which gift this is for — the vendor portal scopes on it. */
     gift_template_id: string;
+    /** kobo — what the voucher covers, as paid. */
+    gift_value?: number;
     gift_templates: { name: string } | null;
   } | null;
 }
@@ -159,7 +161,7 @@ export class RedemptionsRepository {
       .select(
         'id, order_id, redemption_number, redemption_token, fallback_code, ' +
           'status, expires_at, completed_at, ' +
-          'orders(id, order_number, recipient_name, status, gift_template_id, ' +
+          'orders(id, order_number, recipient_name, status, gift_template_id, gift_value, ' +
           // Named FK, not a bare gift_templates(...): orders references
           // gift_templates twice (gift_template_id and
           // swapped_to_template_id), and PostgREST refuses an ambiguous

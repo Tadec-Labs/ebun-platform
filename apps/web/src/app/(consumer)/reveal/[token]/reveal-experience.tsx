@@ -15,6 +15,7 @@ import { PickupBookingPanel } from "./components/pickup-booking";
 import { PeelPanel } from "./components/peel-panel";
 import { ChooseScreen, ThanksPanel } from "./components/company-gift";
 import { track } from "@/lib/analytics";
+import { formatNaira } from "@/lib/format-money";
 
 /**
  * Phase is local state; what it is allowed to start as comes from the
@@ -232,6 +233,7 @@ export function RevealExperience({ token, initial }: { token: string; initial: R
             giftName={initial.giftName}
             redemption={claimed.redemption}
             qrSvg={claimed.qrSvg}
+            voucherValue={initial.voucherValue ?? null}
             online={
               initial.bookingStyle === "online" && initial.redeemUrl
                 ? { url: initial.redeemUrl, note: initial.redeemNote ?? null }
@@ -529,12 +531,15 @@ function ClaimedScreen({
   giftName,
   redemption,
   qrSvg,
+  voucherValue,
   online,
   pickupPanel,
 }: {
   giftName?: string;
   redemption: RedemptionDetails;
   qrSvg: string | null;
+  /** kobo — what the code covers; null from an API that predates it. */
+  voucherValue: number | null;
   /** Online vouchers: the shop to use the code at, instead of booking a visit. */
   online: { url: string; note: string | null } | null;
   /** "When are you collecting?" — sits right under the headline: it's the next thing to do. */
@@ -587,6 +592,13 @@ function ClaimedScreen({
           </p>
         </div>
       </div>
+
+      {voucherValue !== null && (
+        <p className="text-center text-sm" style={{ color: "var(--cream)" }}>
+          Covers {formatNaira(voucherValue)}. Pay any difference to{" "}
+          {redemption.collectAt.length === 1 && !online ? redemption.collectAt[0].name : "the shop"}.
+        </p>
+      )}
 
       {redemption.validUntil && (
         <p className="text-center text-xs" style={{ color: "var(--cream-dim)" }}>

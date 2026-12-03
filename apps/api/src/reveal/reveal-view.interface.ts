@@ -41,6 +41,8 @@ export interface RevealView {
   giftImageUrl?: string | null;
   /** Collected gifts: 'pickup' ("when are you collecting?") or 'appointment' ("book your appointment"). */
   bookingStyle?: BookingStyle;
+  /** Voucher gifts: what the code covers, in kobo. Any difference is paid to the shop. */
+  voucherValue?: number;
   /** Online vouchers: the merchant's https shop link, shown as a button. */
   redeemUrl?: string;
   /** Online vouchers: one line on how to use the code there. */

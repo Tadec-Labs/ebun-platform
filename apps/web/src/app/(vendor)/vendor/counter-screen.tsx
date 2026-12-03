@@ -7,6 +7,7 @@ import { ComingIn } from "./coming-in";
 import { ToDeliver } from "./to-deliver";
 import { QrScanner } from "./qr-scanner";
 import { VendorNav } from "./vendor-nav";
+import { formatNaira } from "@/lib/format-money";
 
 /**
  * The whole vendor product: read a code, see what it is, hand it over.
@@ -152,6 +153,12 @@ export function CounterScreen({
           <div>
             <p className="text-3xl font-semibold">{found.giftName ?? "Gift"}</p>
             <p className="mt-1 text-xl text-zinc-600">For {found.recipientName ?? "—"}</p>
+            {typeof found.voucherValue === "number" && (
+              <p className="mt-2 text-lg text-zinc-800">
+                Covers <span className="font-semibold">{formatNaira(found.voucherValue)}</span>. They pay you any
+                difference.
+              </p>
+            )}
           </div>
 
           {!found.redeemable ? (

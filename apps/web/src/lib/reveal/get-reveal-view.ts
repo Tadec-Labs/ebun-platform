@@ -23,6 +23,7 @@ interface ApiRevealView {
   giftDescription?: string | null;
   giftImageUrl?: string | null;
   bookingStyle?: "pickup" | "appointment" | "online";
+  voucherValue?: number;
   redeemUrl?: string;
   redeemNote?: string;
   minNoticeMinutes?: number;
@@ -169,6 +170,7 @@ export async function toPayload(view: ApiRevealView): Promise<RevealPayload> {
     giftDescription: view.giftDescription,
     giftImageUrl: view.giftImageUrl,
     bookingStyle: view.bookingStyle,
+    voucherValue: view.voucherValue,
     redeemUrl: view.redeemUrl,
     redeemNote: view.redeemNote,
     minNoticeMinutes: view.minNoticeMinutes,
