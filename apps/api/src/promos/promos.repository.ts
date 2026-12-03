@@ -142,21 +142,31 @@ export class PromosRepository {
     return result;
   }
 
-  /** The sponsor must actually sell this gift, approved, to redeem it at their counter. */
-  async sponsorOffers(
-    vendorId: string,
-    giftTemplateId: string,
-  ): Promise<boolean> {
-    const row = unwrap(
+  /**
+   * Partners approved to sell this gift. A promo's sponsor must be the
+   * only one: any approved seller's counter can redeem the code, and a
+   * shop that isn't the sponsor would hand the gift over for nothing.
+   */
+  async approvedSellerIds(giftTemplateId: string): Promise<string[]> {
+    const rows = unwrap(
       (await this.supabase
         .from('vendor_gift_offerings')
         .select('vendor_id')
-        .eq('vendor_id', vendorId)
         .eq('gift_template_id', giftTemplateId)
-        .eq('approved', true)
-        .maybeSingle()) as Result<{ vendor_id: string }>,
+        .eq('approved', true)) as Result<{ vendor_id: string }[]>,
     );
-    return row !== null;
+    return (rows ?? []).map((row) => row.vendor_id);
+  }
+
+  async orderStatus(orderId: string): Promise<OrderStatus | null> {
+    const row = unwrap(
+      (await this.supabase
+        .from('orders')
+        .select('status')
+        .eq('id', orderId)
+        .maybeSingle()) as Result<{ status: OrderStatus }>,
+    );
+    return row?.status ?? null;
   }
 
   async vendorName(vendorId: string): Promise<string | null> {

@@ -43,6 +43,21 @@ describe('TermiiWhatsappClientService', () => {
     fetchMock.mockReset();
   });
 
+  it('gives up on Termii after a few seconds instead of hanging the caller', async () => {
+    const sut = await buildSut(CONFIGURED);
+    fetchMock.mockResolvedValue(
+      fakeResponse({
+        ok: true,
+        json: () => Promise.resolve({ code: 'ok', message_id_str: 'id-1' }),
+      }),
+    );
+
+    await sut.sendTemplateMessage({ phoneNumber: '2348012345678', data: {} });
+
+    const [, requestInit] = fetchMock.mock.calls[0];
+    expect(requestInit?.signal).toBeInstanceOf(AbortSignal);
+  });
+
   it('POSTs to /api/send/template with the documented field names and returns the message id', async () => {
     const sut = await buildSut(CONFIGURED);
     fetchMock.mockResolvedValue(

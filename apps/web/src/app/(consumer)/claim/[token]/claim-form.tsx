@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { claimGift } from "@/lib/claim/api";
 
@@ -8,8 +8,32 @@ import { claimGift } from "@/lib/claim/api";
 const FIELD =
   "w-full min-w-0 rounded-2xl border-2 border-transparent bg-white px-4 py-3 text-base text-[#14281D] outline-none placeholder:text-[#6B8578] focus:border-[#F9A602]";
 
+/**
+ * Only the phone that claimed can reopen the gift: the API won't hand a
+ * claimed gift's link to anyone else who types the same number. So this
+ * browser keeps its own link, in case the tab is closed.
+ */
+const storageKey = (token: string) => `sendebun-claim:${token}`;
+
+const noSubscribe = () => () => {};
+
+function rememberedPath(token: string): string | null {
+  try {
+    const path = window.localStorage.getItem(storageKey(token));
+    return path && /^\/reveal\/[0-9a-f-]{36}$/i.test(path) ? path : null;
+  } catch {
+    return null;
+  }
+}
+
 export function ClaimForm({ token }: { token: string }) {
   const router = useRouter();
+  // Read after hydration (the server can't see this browser's storage).
+  const mine = useSyncExternalStore(
+    noSubscribe,
+    () => rememberedPath(token),
+    () => null,
+  );
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [consent, setConsent] = useState(false);
@@ -26,12 +50,30 @@ export function ClaimForm({ token }: { token: string }) {
     setError(null);
     const result = await claimGift(token, { name: name.trim(), phone: phone.trim(), consent: true });
     if (result.kind === "ok") {
+      try {
+        window.localStorage.setItem(storageKey(token), result.revealPath);
+      } catch {
+        // Private mode: the gift still opens now, it just can't be reopened from here.
+      }
       router.replace(result.revealPath);
       return; // keep the button disabled while the reveal loads
     }
     setSending(false);
     if (result.kind === "gone") setGone(result.message);
     else setError(result.message);
+  }
+
+  if (mine) {
+    return (
+      <button
+        type="button"
+        onClick={() => router.push(mine)}
+        className="min-h-14 w-full text-base"
+        style={{ background: "var(--action)", color: "var(--ink)" }}
+      >
+        Open my gift
+      </button>
+    );
   }
 
   if (gone) {

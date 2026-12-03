@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { FulfillmentType } from '@ebun/types';
+import { FulfillmentType, OrderStatus } from '@ebun/types';
 import { AuditService } from '../audit/audit.service';
 import { normalisePhone } from '../corporate/recipient-list';
 import { FulfillmentOrchestratorService } from '../fulfillment/fulfillment-orchestrator.service';
@@ -48,7 +48,7 @@ export interface PromoPublicView {
 }
 
 export interface ClaimResponse {
-  outcome: 'claimed' | 'already_claimed';
+  outcome: 'claimed';
   /** Where the visitor's browser goes next: their own reveal. */
   revealPath: string;
 }
@@ -80,9 +80,17 @@ export class PromosService {
         'A promo gives a voucher. Pick a gift that is collected or used online.',
       );
     }
-    if (!(await this.repository.sponsorOffers(dto.sponsorVendorId, gift.id))) {
+    const sellers = await this.repository.approvedSellerIds(gift.id);
+    if (!sellers.includes(dto.sponsorVendorId)) {
       throw new BadRequestException(
         "The sponsor doesn't sell this gift yet, so they couldn't redeem it. Add it to their items first.",
+      );
+    }
+    if (sellers.length > 1) {
+      // Any approved seller's counter can redeem the code, and a shop
+      // that isn't the sponsor would hand it over and be paid nothing.
+      throw new BadRequestException(
+        'Other partners sell this gift too. Make a gift only the sponsor sells, so only they can redeem it.',
       );
     }
 
@@ -163,7 +171,9 @@ export class PromosService {
       );
     }
     const phone = normalisePhone(dto.phone);
-    if (!phone) {
+    // Nigerian mobiles only: the gift goes to a real WhatsApp number at
+    // the stand, and a made-up foreign number is the easiest way to farm.
+    if (!phone || !NIGERIAN_MOBILE.test(phone)) {
       throw new BadRequestException(
         'Enter your WhatsApp number, e.g. 0803 123 4567.',
       );
@@ -185,9 +195,22 @@ export class PromosService {
       throw new Error(`claim_promo_seat said ${result.outcome} with no order`);
     }
 
-    if (result.outcome === 'claimed') {
-      await this.fulfil(token, result.order_id);
+    if (result.outcome === 'already_claimed') {
+      // The link goes only to the browser that claimed (it keeps it).
+      // Handing it to anyone who types a number would give a stranger
+      // someone else's gift: numbers are read out loud at a stand.
+      if (
+        (await this.repository.orderStatus(result.order_id)) ===
+        OrderStatus.Paid
+      ) {
+        await this.fulfil(token, result.order_id); // the first try failed
+      }
+      throw new ConflictException(
+        'This number has already claimed its gift. Open it on the phone you claimed with.',
+      );
     }
+
+    await this.fulfil(token, result.order_id);
     return {
       outcome: result.outcome,
       revealPath: `/reveal/${result.reveal_token}`,
@@ -197,7 +220,8 @@ export class PromosService {
   /**
    * Issue the voucher now, so the reveal shows a code the moment the
    * visitor lands on it. A failure must not cost them their seat: the
-   * order is paid, the reveal says "not ready", and ops can retry it.
+   * order stays paid, the reveal says "not ready", and claiming again
+   * with the same number retries it.
    */
   private async fulfil(token: string, orderId: string): Promise<void> {
     try {
@@ -250,6 +274,8 @@ export class PromosService {
     );
   }
 }
+
+const NIGERIAN_MOBILE = /^\+234[789][01]\d{8}$/;
 
 /** Open means ops hasn't closed it and its time hasn't run out. */
 function isOpen(row: PromoRow): boolean {

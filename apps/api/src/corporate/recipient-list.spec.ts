@@ -8,6 +8,12 @@ describe('normalisePhone', () => {
     ['234-803-123-4567', '+2348031234567'],
     ['+234 (803) 123 4567', '+2348031234567'],
     ['+447700900123', '+447700900123'],
+    // A trunk 0 kept after the country code is the same number, not a new one.
+    ['+234 0803 123 4567', '+2348031234567'],
+    ['+234 (0) 803 123 4567', '+2348031234567'],
+    ['23408031234567', '+2348031234567'],
+    // Pasted from a contact card, with invisible direction marks.
+    ['\u202a+234 803 123 4567\u202c', '+2348031234567'],
   ])('%s -> %s', (raw, expected) => {
     expect(normalisePhone(raw)).toBe(expected);
   });

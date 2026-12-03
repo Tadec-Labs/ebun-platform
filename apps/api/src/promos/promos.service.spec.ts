@@ -67,7 +67,8 @@ describe('PromosService', () => {
         order_id: ORDER,
         reveal_token: REVEAL,
       }),
-      sponsorOffers: jest.fn().mockResolvedValue(true),
+      approvedSellerIds: jest.fn().mockResolvedValue(['vendor-1']),
+      orderStatus: jest.fn().mockResolvedValue('reveal_opened'),
       vendorName: jest.fn().mockResolvedValue('Velisse'),
       counts: jest.fn().mockResolvedValue({ claimed: 3, redeemed: 1 }),
     };
@@ -123,20 +124,39 @@ describe('PromosService', () => {
       });
     });
 
-    it('claim returns the existing gift for a phone that already claimed, without fulfilling it again', async () => {
+    it('a number that already claimed gets no link back: only the phone that claimed holds it', async () => {
       repository.claimSeat.mockResolvedValue({
         outcome: 'already_claimed',
         order_id: ORDER,
         reveal_token: REVEAL,
       });
 
-      const result = await claim('08031234567');
-
+      await expect(claim('08031234567')).rejects.toThrow(
+        new ConflictException(
+          'This number has already claimed its gift. Open it on the phone you claimed with.',
+        ),
+      );
       expect(fulfillment.start).not.toHaveBeenCalled();
-      expect(result).toEqual({
+    });
+
+    it('a second claim retries a gift whose voucher was never issued', async () => {
+      repository.claimSeat.mockResolvedValue({
         outcome: 'already_claimed',
-        revealPath: `/reveal/${REVEAL}`,
+        order_id: ORDER,
+        reveal_token: REVEAL,
       });
+      repository.orderStatus.mockResolvedValue('paid');
+
+      await expect(claim('08031234567')).rejects.toThrow(ConflictException);
+      expect(fulfillment.start).toHaveBeenCalledWith(ORDER);
+    });
+
+    it('claim accepts Nigerian mobile numbers only', async () => {
+      await expect(claim('+447700900123')).rejects.toThrow(BadRequestException);
+      await expect(claim('+2341234567890')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(repository.claimSeat).not.toHaveBeenCalled();
     });
 
     it('claim maps sold_out to a 409 with the kind message', async () => {
@@ -225,7 +245,16 @@ describe('PromosService', () => {
     });
 
     it('create refuses a gift the sponsor does not offer', async () => {
-      repository.sponsorOffers.mockResolvedValue(false);
+      repository.approvedSellerIds.mockResolvedValue(['vendor-2']);
+
+      await expect(sut.create(dto, 'staff-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('create refuses a gift other partners also sell: only the sponsor may hand it over', async () => {
+      repository.approvedSellerIds.mockResolvedValue(['vendor-1', 'vendor-2']);
 
       await expect(sut.create(dto, 'staff-1')).rejects.toThrow(
         BadRequestException,
