@@ -188,11 +188,12 @@ export class RefundsRepository {
     total_amount: number;
     vendor_payout_amount: number | null;
     paystack_reference: string | null;
+    promo_id?: string | null;
   } | null> {
     const response = (await this.supabase
       .from('orders')
       .select(
-        'id, status, total_amount, vendor_payout_amount, paystack_reference',
+        'id, status, total_amount, vendor_payout_amount, paystack_reference, promo_id',
       )
       .eq('id', orderId)
       .maybeSingle()) as Result<{
@@ -201,6 +202,7 @@ export class RefundsRepository {
       total_amount: number;
       vendor_payout_amount: number | null;
       paystack_reference: string | null;
+      promo_id: string | null;
     }>;
     if (response.error) throw response.error;
     return response.data ?? null;

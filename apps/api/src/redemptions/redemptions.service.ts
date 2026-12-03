@@ -324,9 +324,16 @@ export class RedemptionsService {
       throw new RedemptionConflictException();
     }
 
-    const vendorPayoutAmount = params.vendorId
-      ? await this.lookUpVendorPayout(redemption.order_id, params.vendorId)
+    // A promo voucher was given away by the merchant: nothing is owed to
+    // them for it, so no credit and no payout (orders_promo_never_paid_out
+    // enforces the same in the database).
+    const promoId = params.vendorId
+      ? await this.lookUpPromo(redemption.order_id)
       : null;
+    const vendorPayoutAmount =
+      params.vendorId && !promoId
+        ? await this.lookUpVendorPayout(redemption.order_id, params.vendorId)
+        : null;
 
     try {
       // The vendor and what they are owed ride on the transition's audit
@@ -380,6 +387,23 @@ export class RedemptionsService {
    * hiccupped. A miss is logged loudly, since it means a vendor handed
    * something over with no recorded amount owed.
    */
+  /**
+   * Best-effort like the payout lookup. A miss falls through to the
+   * normal credit path, where the database refuses a payout on a promo
+   * order anyway, so a failed read can never pay a merchant for one.
+   */
+  private async lookUpPromo(orderId: string): Promise<string | null> {
+    try {
+      return await this.repository.promoIdFor(orderId);
+    } catch (err) {
+      this.logger.error(
+        `Couldn't check whether order ${orderId} is a promo gift.`,
+        err instanceof Error ? err.stack : err,
+      );
+      return null;
+    }
+  }
+
   private async lookUpVendorPayout(
     orderId: string,
     vendorId: string,

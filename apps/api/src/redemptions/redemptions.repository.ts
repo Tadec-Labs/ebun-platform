@@ -255,6 +255,20 @@ export class RedemptionsRepository {
    * chooses where to collect: until then nobody knows which vendor is
    * owed.
    */
+  /** The promo a gift was claimed from, or null for a gift someone paid for. */
+  async promoIdFor(orderId: string): Promise<string | null> {
+    const response = (await this.supabase
+      .from('orders')
+      .select('promo_id')
+      .eq('id', orderId)
+      .maybeSingle()) as {
+      data: { promo_id: string | null } | null;
+      error: PostgrestError | null;
+    };
+    if (response.error) throw response.error;
+    return response.data?.promo_id ?? null;
+  }
+
   async vendorPayoutFor(
     orderId: string,
     vendorId: string,
