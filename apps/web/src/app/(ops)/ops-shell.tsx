@@ -48,6 +48,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
     label: "Companies",
     items: [
       { href: "/ops/campaigns", label: "Campaigns", icon: icon("M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4") },
+      { href: "/ops/promos", label: "Promos", icon: icon("M4 9h16v11H4zM2 5h20v4H2zM12 5v15M12 5c-2-3-6-3-6 0M12 5c2-3 6-3 6 0") },
     ],
   },
   {

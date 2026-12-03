@@ -567,3 +567,22 @@ export type OpsCampaign = CompanyCampaign & {
   portalUrl: string;
   createdAt: string;
 };
+
+/** A giveaway a partner funds, claimed by phone number at the stand. */
+export interface OpsPromo {
+  id: string;
+  title: string;
+  senderDisplayName: string;
+  sponsorName: string | null;
+  giftName: string;
+  /** kobo */
+  giftValue: number;
+  seats: number;
+  claimed: number;
+  redeemed: number;
+  status: "open" | "closed";
+  closesAt: string;
+  /** The link the stand's QR code points at. */
+  claimUrl: string;
+  createdAt: string;
+}
