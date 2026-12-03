@@ -1,3 +1,5 @@
+import { ConfigService } from '@nestjs/config';
+import { deliveryEnabled } from './gifts.service';
 import { PublicPhotosService } from '../storage/public-photos.service';
 import type { UploadedPhoto } from '../storage/public-photos.service';
 import {
@@ -52,6 +54,7 @@ export interface GiftTemplateView {
   notLiveBecause:
     | null
     | 'off_sale'
+    | 'delivery_off'
     | 'no_partner'
     | 'partner_not_approved'
     | 'partner_paused';
@@ -125,8 +128,12 @@ function toSellerView(row: GiftSellerRow): GiftSellerView {
 function listing(
   row: GiftTemplateRow,
   sellers: GiftSellerView[],
+  delivery: boolean,
 ): Pick<GiftTemplateView, 'live' | 'notLiveBecause'> {
   if (!row.available) return { live: false, notLiveBecause: 'off_sale' };
+  if (row.delivery_type === FulfillmentType.Physical && !delivery) {
+    return { live: false, notLiveBecause: 'delivery_off' };
+  }
   if (row.delivery_type === FulfillmentType.Vtu) {
     return { live: true, notLiveBecause: null };
   }
@@ -144,6 +151,7 @@ function listing(
 function toView(
   row: GiftTemplateRow,
   sellerRows: GiftSellerRow[] = [],
+  delivery = false,
 ): GiftTemplateView {
   const sellers = sellerRows
     .map(toSellerView)
@@ -166,7 +174,7 @@ function toView(
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,
     sellers,
-    ...listing(row, sellers),
+    ...listing(row, sellers, delivery),
   };
 }
 
@@ -196,7 +204,13 @@ export class OpsGiftsService {
     private readonly repository: GiftTemplatesRepository,
     private readonly audit: AuditService,
     private readonly photos: PublicPhotosService,
+    private readonly config: ConfigService,
   ) {}
+
+  /** Same switch GiftsService reads: doorstep gifts are hidden unless DELIVERY=true. */
+  private delivery(): boolean {
+    return deliveryEnabled(this.config.get<string>('DELIVERY'));
+  }
 
   async list(): Promise<GiftTemplateView[]> {
     const [rows, sellers] = await Promise.all([
@@ -209,7 +223,7 @@ export class OpsGiftsService {
       list.push(seller);
       byGift.set(seller.gift_template_id, list);
     }
-    return rows.map((row) => toView(row, byGift.get(row.id)));
+    return rows.map((row) => toView(row, byGift.get(row.id), this.delivery()));
   }
 
   async get(id: string): Promise<GiftTemplateView> {
@@ -220,12 +234,16 @@ export class OpsGiftsService {
     if (!row) {
       throw new NotFoundException('Gift not found.');
     }
-    return toView(row, sellers);
+    return toView(row, sellers, this.delivery());
   }
 
   /** A single gift's view, sellers included, so "live" is never computed from an empty list. */
   private async withSellers(row: GiftTemplateRow): Promise<GiftTemplateView> {
-    return toView(row, await this.repository.findSellersForOps(row.id));
+    return toView(
+      row,
+      await this.repository.findSellersForOps(row.id),
+      this.delivery(),
+    );
   }
 
   /**

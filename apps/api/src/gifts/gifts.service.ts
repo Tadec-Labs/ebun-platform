@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { FulfillmentType } from '@ebun/types';
 import { PricingService } from '../pricing/pricing.service';
 import {
@@ -17,6 +18,11 @@ import {
  * later doesn't leak to the public catalog without a deliberate choice
  * to add it here too.
  */
+/** True only for DELIVERY=true: anything else keeps doorstep gifts off sale. */
+export function deliveryEnabled(value: string | undefined): boolean {
+  return value === 'true';
+}
+
 export interface GiftCatalogItem {
   id: string;
   name: string;
@@ -147,7 +153,24 @@ export class GiftsService {
   constructor(
     private readonly repository: GiftTemplatesRepository,
     private readonly pricing: PricingService,
+    private readonly config: ConfigService,
   ) {}
+
+  /**
+   * SendEbun is voucher-only unless DELIVERY=true: doorstep gifts are
+   * hidden from every place a gift is chosen and refused at checkout.
+   * Gifts already paid for still finish — findById is never filtered.
+   */
+  deliveryEnabled(): boolean {
+    return deliveryEnabled(this.config.get<string>('DELIVERY'));
+  }
+
+  private offSale(template: GiftTemplateRow): boolean {
+    return (
+      template.delivery_type === FulfillmentType.Physical &&
+      !this.deliveryEnabled()
+    );
+  }
 
   /**
    * Backs GET /gifts: on sale in the catalogue AND, for anything a
@@ -171,6 +194,7 @@ export class GiftsService {
     const availability = availabilityByGift(offerings);
     const items: GiftCatalogItem[] = [];
     for (const template of templates) {
+      if (this.offSale(template)) continue;
       let cities = availability.get(template.id) ?? [];
       if (city) cities = cities.filter((c) => c.city === city);
       if (needsVendor(template) && cities.length === 0) continue;
@@ -192,7 +216,7 @@ export class GiftsService {
   async findAvailableById(id: string, city?: string): Promise<GiftTemplateRow> {
     const template = await this.repository.findById(id);
 
-    let sellable = template?.available === true;
+    let sellable = template?.available === true && !this.offSale(template);
     if (template && sellable && needsVendor(template)) {
       if (city) {
         const cities =
