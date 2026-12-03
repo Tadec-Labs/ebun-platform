@@ -232,6 +232,11 @@ export function RevealExperience({ token, initial }: { token: string; initial: R
             giftName={initial.giftName}
             redemption={claimed.redemption}
             qrSvg={claimed.qrSvg}
+            online={
+              initial.bookingStyle === "online" && initial.redeemUrl
+                ? { url: initial.redeemUrl, note: initial.redeemNote ?? null }
+                : null
+            }
             pickupPanel={
               <PickupBookingPanel
                 token={token}
@@ -524,11 +529,14 @@ function ClaimedScreen({
   giftName,
   redemption,
   qrSvg,
+  online,
   pickupPanel,
 }: {
   giftName?: string;
   redemption: RedemptionDetails;
   qrSvg: string | null;
+  /** Online vouchers: the shop to use the code at, instead of booking a visit. */
+  online: { url: string; note: string | null } | null;
   /** "When are you collecting?" — sits right under the headline: it's the next thing to do. */
   pickupPanel: React.ReactNode;
 }) {
@@ -539,11 +547,13 @@ function ClaimedScreen({
           It&rsquo;s yours.
         </h2>
         <p className="text-sm" style={{ color: "var(--cream-dim)" }}>
-          {collectInstruction(giftName, redemption.collectAt)}
+          {online
+            ? `Use this code to get ${giftName ?? "your gift"} online.`
+            : collectInstruction(giftName, redemption.collectAt)}
         </p>
       </div>
 
-      {pickupPanel}
+      {online ? <UseOnline url={online.url} note={online.note} /> : pickupPanel}
 
       <div
         className="flex flex-col items-center gap-4 border border-dashed px-6 py-8"
@@ -589,7 +599,7 @@ function ClaimedScreen({
         </p>
       )}
 
-      <CollectAt places={redemption.collectAt} />
+      {!online && <CollectAt places={redemption.collectAt} />}
 
       {/*
         The end of the recipient's journey, and the single highest-value
@@ -622,6 +632,41 @@ function ClaimedScreen({
  * one, because "show this at Burger Hub" is an instruction and "show
  * this at the counter" is a riddle.
  */
+/**
+ * Online vouchers: one button to the merchant's shop and their line on
+ * how to use the code. Only the host is shown, so the button can't carry
+ * text pretending to be something else; the link opens in a new tab so
+ * the code stays on screen to copy.
+ */
+function UseOnline({ url, note }: { url: string; note: string | null }) {
+  let host: string | null = null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "https:") host = parsed.host.replace(/^www\./, "");
+  } catch {
+    host = null;
+  }
+  if (!host) return null;
+  return (
+    <div className="flex flex-col items-center gap-3 text-center">
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="w-full px-6 py-4 text-sm font-medium"
+        style={{ background: "var(--action)", color: "var(--ink)" }}
+      >
+        Use it on {host}
+      </a>
+      {note && (
+        <p className="text-xs" style={{ color: "var(--cream-dim)" }}>
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function collectInstruction(giftName: string | undefined, places: CollectionPoint[]): string {
   const gift = giftName ?? "your gift";
   if (places.length === 1) return `Show this at ${places[0].name} to collect ${gift}.`;

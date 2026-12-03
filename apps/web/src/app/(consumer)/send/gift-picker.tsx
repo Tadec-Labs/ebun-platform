@@ -277,6 +277,7 @@ function GiftCard({
 export function kindLabel(item: GiftCatalogItem): string {
   if (item.nationwide) return "Instant";
   if (item.deliveryType === FulfillmentType.Physical) return "Delivered";
+  if (item.bookingStyle === "online") return "Use online";
   return item.bookingStyle === "appointment" ? "Book a time" : "Pick up";
 }
 
@@ -302,6 +303,7 @@ export function describeCollection(item: GiftCatalogItem, city: string | null = 
     case FulfillmentType.Vtu:
       return "Arrives on their line in seconds";
     default:
+      if (item.bookingStyle === "online") return "Used online, at the shop's website";
       return item.bookingStyle === "appointment"
         ? "They book a time that suits them"
         : "Collected in person";

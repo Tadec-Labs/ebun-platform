@@ -109,8 +109,11 @@ export interface RevealPayload {
   recipientName?: string;
   senderName?: string | null;
   giftName?: string;
-  /** pickup = "when are you collecting?"; appointment = "book your appointment" (spa, studio). */
-  bookingStyle?: "pickup" | "appointment";
+  /** pickup = "when are you collecting?"; appointment = "book your appointment" (spa, studio); online = use the code on the shop's site. */
+  bookingStyle?: "pickup" | "appointment" | "online";
+  /** Online vouchers: the shop's https link, and how to use the code there. */
+  redeemUrl?: string;
+  redeemNote?: string;
   /** Collected gifts: earliest booking is this many minutes from now (spa 6h, cinema 3h, food 0). */
   minNoticeMinutes?: number;
   /** Collected gifts: booked visits the shop marked "Didn't come". */

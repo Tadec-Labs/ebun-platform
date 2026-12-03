@@ -519,6 +519,9 @@ export async function saveGiftAction(formData: FormData): Promise<ActionResult> 
     // Always sent: unticking every box must clear the tags, not leave them.
     occasions: formData.getAll("occasions").map(String),
     bookingStyle: text(formData, "bookingStyle") || "pickup",
+    // Empty clears them on an edit; on a new gift, empty is simply absent.
+    redeemUrl: optional("redeemUrl"),
+    redeemNote: optional("redeemNote"),
   };
 
   let createdId: string | null = null;
