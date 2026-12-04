@@ -37,6 +37,7 @@ const promo = (over: Partial<PromoRow> = {}): PromoRow => ({
   created_by: 'staff-1',
   created_at: '2026-12-05T00:00:00.000Z',
   closed_at: null,
+  visits: 12,
   ...over,
 });
 
@@ -69,7 +70,10 @@ describe('PromosService', () => {
       }),
       approvedSellerIds: jest.fn().mockResolvedValue(['vendor-1']),
       orderStatus: jest.fn().mockResolvedValue('reveal_opened'),
-      vendorName: jest.fn().mockResolvedValue('Velisse'),
+      sponsorPlace: jest
+        .fn()
+        .mockResolvedValue({ name: 'Velisse', cityName: 'Abuja' }),
+      recordVisit: jest.fn().mockResolvedValue(undefined),
       counts: jest.fn().mockResolvedValue({ claimed: 3, redeemed: 1 }),
     };
     gifts = { findById: jest.fn().mockResolvedValue(voucher) };
@@ -293,7 +297,29 @@ describe('PromosService', () => {
         giftValue: 200000,
         seatsLeft: 97,
         open: true,
+        useAt: 'At Velisse, Abuja',
       });
+    });
+
+    it('the public view says an online gift is used online, at the shop', async () => {
+      gifts.findById.mockResolvedValue({
+        ...voucher,
+        booking_style: 'online',
+        redeem_url: 'https://www.velisse.ng/shop',
+      });
+
+      const view = await sut.publicView(TOKEN);
+
+      expect(view.useAt).toBe('Online at velisse.ng');
+    });
+
+    it('counts each visit to the claim page, and a failed count never blocks it', async () => {
+      repository.recordVisit.mockRejectedValue(new Error('db busy'));
+
+      const view = await sut.publicView(TOKEN);
+
+      expect(repository.recordVisit).toHaveBeenCalledWith(TOKEN);
+      expect(view.title).toBe('Demo Day');
     });
 
     it('the public view 404s for an unknown token', async () => {
@@ -306,7 +332,7 @@ describe('PromosService', () => {
       const view = await sut.get('promo-1');
 
       expect(view.claimUrl).toBe(`https://app.ebun.com.ng/claim/${TOKEN}`);
-      expect([view.claimed, view.redeemed]).toEqual([3, 1]);
+      expect([view.visits, view.claimed, view.redeemed]).toEqual([12, 3, 1]);
     });
 
     it('close audits once and returns the closed promo', async () => {

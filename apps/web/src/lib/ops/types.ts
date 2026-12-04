@@ -587,6 +587,8 @@ export interface OpsPromo {
   /** kobo */
   giftValue: number;
   seats: number;
+  /** Claim page opens. Absent from an older API. */
+  visits?: number;
   claimed: number;
   redeemed: number;
   status: "open" | "closed";

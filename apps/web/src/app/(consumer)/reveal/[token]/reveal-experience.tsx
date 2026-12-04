@@ -595,10 +595,11 @@ function ClaimedScreen({
 
       {voucherValue !== null && (
         <p className="text-center text-sm" style={{ color: "var(--cream)" }}>
-          Covers {formatNaira(voucherValue)}. Pay any difference to{" "}
-          {redemption.collectAt.length === 1 && !online ? redemption.collectAt[0].name : "the shop"}.
+          Worth {formatNaira(voucherValue)}
         </p>
       )}
+
+      <SaveToWhatsApp />
 
       {redemption.validUntil && (
         <p className="text-center text-xs" style={{ color: "var(--cream-dim)" }}>
@@ -644,6 +645,27 @@ function ClaimedScreen({
  * one, because "show this at Burger Hub" is an instruction and "show
  * this at the counter" is a riddle.
  */
+/**
+ * Opens WhatsApp with this gift's link ready to send, so the recipient
+ * can message it to themselves. Without it, a gift opened in another
+ * app's browser, or on a borrowed phone, is easy to lose for good.
+ */
+function SaveToWhatsApp() {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const text = `My SendEbun gift: ${window.location.href}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+      }}
+      className="w-full border px-6 py-3 text-sm"
+      style={{ borderColor: "var(--cream-dim)", color: "var(--cream)" }}
+    >
+      Save this gift to my WhatsApp
+    </button>
+  );
+}
+
 /**
  * Online vouchers: one button to the merchant's shop and their line on
  * how to use the code. Only the host is shown, so the button can't carry

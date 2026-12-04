@@ -26,6 +26,8 @@ export interface PromoView {
   /** kobo */
   giftValue: number;
   seats: number;
+  /** Claim page opens: the top of the funnel. */
+  visits: number;
   claimed: number;
   redeemed: number;
   status: PromoRow['status'];
@@ -45,6 +47,8 @@ export interface PromoPublicView {
   giftValue: number;
   seatsLeft: number;
   open: boolean;
+  /** Where the gift can be used, so nobody claims one they can't use. */
+  useAt: string | null;
 }
 
 export interface ClaimResponse {
@@ -148,19 +152,26 @@ export class PromosService {
   async publicView(token: string): Promise<PromoPublicView> {
     const row = await this.repository.findByToken(token);
     if (!row) throw new NotFoundException('This link isn’t a SendEbun gift.');
-    const [gift, sponsorName, counts] = await Promise.all([
+    // Counting a visit must never cost the visitor the page.
+    this.repository.recordVisit(token).catch((err: unknown) => {
+      this.logger.warn(
+        `Couldn't count a visit to promo ${row.id}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    });
+    const [gift, place, counts] = await Promise.all([
       this.gifts.findById(row.gift_template_id),
-      this.repository.vendorName(row.sponsor_vendor_id),
+      this.repository.sponsorPlace(row.sponsor_vendor_id),
       this.repository.counts(row.id),
     ]);
     return {
       title: row.title,
-      sponsorName,
+      sponsorName: place.name,
       giftName: gift.name,
       imageUrl: gift.image_url,
       giftValue: row.gift_value,
       seatsLeft: Math.max(0, row.seats - counts.claimed),
       open: isOpen(row),
+      useAt: useAt(gift, place),
     };
   }
 
@@ -244,12 +255,13 @@ export class PromosService {
   }
 
   private async toView(row: PromoRow, giftName?: string): Promise<PromoView> {
-    const [name, sponsorName, counts] = await Promise.all([
+    const [name, place, counts] = await Promise.all([
       giftName ??
         this.gifts.findById(row.gift_template_id).then((gift) => gift.name),
-      this.repository.vendorName(row.sponsor_vendor_id),
+      this.repository.sponsorPlace(row.sponsor_vendor_id),
       this.repository.counts(row.id),
     ]);
+    const sponsorName = place.name;
     return {
       id: row.id,
       title: row.title,
@@ -258,6 +270,7 @@ export class PromosService {
       giftName: name,
       giftValue: row.gift_value,
       seats: row.seats,
+      visits: row.visits ?? 0,
       claimed: counts.claimed,
       redeemed: counts.redeemed,
       status: isOpen(row) ? 'open' : 'closed',
@@ -273,6 +286,24 @@ export class PromosService {
       '',
     );
   }
+}
+
+/** "Online at velisse.ng" or "At Natal Cares, Akure". */
+function useAt(
+  gift: { booking_style?: string | null; redeem_url?: string | null },
+  place: { name: string | null; cityName: string | null },
+): string | null {
+  if (gift.booking_style === 'online' && gift.redeem_url) {
+    try {
+      return `Online at ${new URL(gift.redeem_url).host.replace(/^www\./, '')}`;
+    } catch {
+      return 'Online';
+    }
+  }
+  if (!place.name) return null;
+  return place.cityName
+    ? `At ${place.name}, ${place.cityName}`
+    : `At ${place.name}`;
 }
 
 const NIGERIAN_MOBILE = /^\+234[789][01]\d{8}$/;

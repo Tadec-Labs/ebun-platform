@@ -52,6 +52,12 @@ export default async function ClaimPage({ params }: PageProps<"/claim/[token]">)
             ? promo.giftName
             : `${promo.giftName} · ${formatNaira(promo.giftValue)}`}
         </p>
+        {promo.useAt && (
+          // Said before claiming, so nobody claims a gift they can't use.
+          <p className="text-sm" style={{ color: "var(--cream-dim)" }}>
+            {promo.useAt}
+          </p>
+        )}
       </div>
 
       {!promo.open ? (

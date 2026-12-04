@@ -15,6 +15,7 @@ export function NewPromoForm({ offers }: { offers: { value: string; label: strin
     senderDisplayName: offers[0] ? `SendEbun x ${offers[0].sponsor}` : "SendEbun",
     messageText: "",
     seats: "100",
+    giftDays: "7",
     closesAt: "",
   });
   const [errors, setErrors] = useState<string[]>([]);
@@ -92,6 +93,9 @@ export function NewPromoForm({ offers }: { offers: { value: string; label: strin
       </Field>
       <Field label="Gifts to give">
         <input className={input} inputMode="numeric" value={values.seats} onChange={set("seats")} required />
+      </Field>
+      <Field label="Days to use it" hint="Short works best: people use a gift they'll lose soon. 7 to 90.">
+        <input className={input} inputMode="numeric" value={values.giftDays} onChange={set("giftDays")} required />
       </Field>
       <Field label="Claiming closes">
         <input type="datetime-local" className={input} value={values.closesAt} onChange={set("closesAt")} required />
