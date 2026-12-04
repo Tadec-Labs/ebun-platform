@@ -4,7 +4,18 @@ import { useState, useTransition } from "react";
 import { closePromoAction } from "./actions";
 
 /** The claim link to copy for the QR code, and the switch that ends claiming. */
-export function PromoControls({ id, claimUrl, open }: { id: string; claimUrl: string; open: boolean }) {
+export function PromoControls({
+  id,
+  claimUrl,
+  open,
+  report,
+}: {
+  id: string;
+  claimUrl: string;
+  open: boolean;
+  /** Plain text for the sponsor: page opens, claims, uses. */
+  report: string;
+}) {
   const [note, setNote] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [pending, start] = useTransition();
@@ -24,6 +35,18 @@ export function PromoControls({ id, claimUrl, open }: { id: string; claimUrl: st
           }}
         >
           Copy link
+        </button>
+        <button
+          type="button"
+          className="rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+          onClick={() => {
+            void navigator.clipboard.writeText(report).then(
+              () => setNote("Report copied. Paste it to the sponsor on WhatsApp."),
+              () => setNote(report),
+            );
+          }}
+        >
+          Copy sponsor report
         </button>
         {open &&
           (confirming ? (

@@ -23,6 +23,8 @@ export interface PromoRow {
   created_by: string | null;
   created_at: string;
   closed_at: string | null;
+  /** Claim page opens (page loads, not unique people). */
+  visits: number;
 }
 
 export type NewPromo = Pick<
@@ -169,15 +171,32 @@ export class PromosRepository {
     return row?.status ?? null;
   }
 
-  async vendorName(vendorId: string): Promise<string | null> {
+  /** The sponsor's name and city, for "Collect at …" on the claim page. */
+  async sponsorPlace(
+    vendorId: string,
+  ): Promise<{ name: string | null; cityName: string | null }> {
     const row = unwrap(
       (await this.supabase
         .from('vendors')
-        .select('business_name')
+        .select('business_name, cities(name)')
         .eq('id', vendorId)
-        .maybeSingle()) as Result<{ business_name: string }>,
+        .maybeSingle()) as Result<{
+        business_name: string;
+        cities: { name: string } | null;
+      }>,
     );
-    return row?.business_name ?? null;
+    return {
+      name: row?.business_name ?? null,
+      cityName: row?.cities?.name ?? null,
+    };
+  }
+
+  async recordVisit(token: string): Promise<void> {
+    unwrap(
+      (await this.supabase.rpc('record_promo_visit', {
+        p_token: token,
+      })) as Result<null>,
+    );
   }
 
   async counts(

@@ -7,6 +7,18 @@ import { PromoControls } from "./promo-controls";
 
 export const metadata: Metadata = { title: "Promos" };
 
+/** A short note ops can paste to the sponsor: what their giveaway did. */
+function sponsorReport(promo: OpsPromo): string {
+  const lines = [
+    `${promo.title}: ${promo.giftName}${promo.sponsorName ? ` from ${promo.sponsorName}` : ""}`,
+    typeof promo.visits === "number" ? `${promo.visits} people opened the gift page` : null,
+    `${promo.claimed} of ${promo.seats} gifts claimed`,
+    `${promo.redeemed} used at your shop so far`,
+    "Sent with SendEbun",
+  ];
+  return lines.filter(Boolean).join("\n");
+}
+
 /**
  * Giveaways a partner funds, claimed with a WhatsApp number from a QR
  * code (the Demo Day stand). Live counts: how many claimed and used.
@@ -42,7 +54,11 @@ export default async function PromosPage() {
                   {promo.status === "open" ? "Open" : "Closed"}
                 </Pill>
               </div>
-              <dl className="mt-4 grid grid-cols-3 gap-3 tabular-nums">
+              <dl className="mt-4 grid grid-cols-2 gap-3 tabular-nums sm:grid-cols-4">
+                <div>
+                  <dt className="text-xs text-zinc-500">Page opens</dt>
+                  <dd className="text-lg font-medium">{promo.visits ?? "—"}</dd>
+                </div>
                 <div>
                   <dt className="text-xs text-zinc-500">Claimed</dt>
                   <dd className="text-lg font-medium">
@@ -64,7 +80,12 @@ export default async function PromosPage() {
                   </dd>
                 </div>
               </dl>
-              <PromoControls id={promo.id} claimUrl={promo.claimUrl} open={promo.status === "open"} />
+              <PromoControls
+                id={promo.id}
+                claimUrl={promo.claimUrl}
+                open={promo.status === "open"}
+                report={sponsorReport(promo)}
+              />
             </Card>
           ))}
         </div>

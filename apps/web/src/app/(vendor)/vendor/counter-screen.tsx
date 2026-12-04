@@ -155,8 +155,7 @@ export function CounterScreen({
             <p className="mt-1 text-xl text-zinc-600">For {found.recipientName ?? "—"}</p>
             {typeof found.voucherValue === "number" && (
               <p className="mt-2 text-lg text-zinc-800">
-                Covers <span className="font-semibold">{formatNaira(found.voucherValue)}</span>. They pay you any
-                difference.
+                Worth <span className="font-semibold">{formatNaira(found.voucherValue)}</span>
               </p>
             )}
           </div>

@@ -11,6 +11,8 @@ export interface PromoPublicView {
   giftValue: number;
   seatsLeft: number;
   open: boolean;
+  /** "Online at velisse.ng" or "At Natal Cares, Akure". Absent from an older API. */
+  useAt?: string | null;
 }
 
 export type PromoFetchResult =

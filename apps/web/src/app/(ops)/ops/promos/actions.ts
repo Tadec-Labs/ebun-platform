@@ -15,6 +15,7 @@ export async function createPromoAction(input: {
   senderDisplayName: string;
   messageText: string;
   seats: string;
+  giftDays: string;
   closesAt: string;
 }): Promise<ActionResult> {
   const [giftTemplateId, sponsorVendorId] = input.offer.split(":");
@@ -22,6 +23,10 @@ export async function createPromoAction(input: {
   if (!giftTemplateId || !sponsorVendorId) return { ok: false, errors: ["Pick the gift and its sponsor."] };
   if (!Number.isInteger(seats) || seats < 1 || seats > 1000) {
     return { ok: false, errors: ["Seats must be a whole number from 1 to 1000."] };
+  }
+  const giftDays = Number(input.giftDays);
+  if (!Number.isInteger(giftDays) || giftDays < 7 || giftDays > 90) {
+    return { ok: false, errors: ["Days to use it must be a whole number from 7 to 90."] };
   }
   // An ISO time from the form: converted in the browser, which knows Lagos time.
   const closes = new Date(input.closesAt);
@@ -36,6 +41,7 @@ export async function createPromoAction(input: {
         senderDisplayName: input.senderDisplayName,
         messageText: input.messageText.trim() || undefined,
         seats,
+        giftDays,
         closesAt: closes.toISOString(),
       },
     });
