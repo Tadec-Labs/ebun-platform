@@ -52,9 +52,10 @@ export const OCCASION_LABEL: Record<Occasion, string> = {
 };
 
 /**
- * How a collected (voucher) gift is redeemed, which decides the
- * recipient's wording: "When are you collecting?" vs "Book your
- * appointment". Delivered gifts use FulfillmentType.Physical instead.
+ * How a voucher gift is redeemed, which decides the recipient's screen:
+ * "When are you collecting?", "Book your appointment", or (online) a
+ * link to the merchant's shop with nothing to book. Delivered gifts use
+ * FulfillmentType.Physical instead.
  */
-export const BOOKING_STYLES = ['pickup', 'appointment'] as const;
+export const BOOKING_STYLES = ['pickup', 'appointment', 'online'] as const;
 export type BookingStyle = (typeof BOOKING_STYLES)[number];

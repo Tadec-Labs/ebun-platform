@@ -3,6 +3,7 @@ import { deliveryEnabled } from './gifts.service';
 import { PublicPhotosService } from '../storage/public-photos.service';
 import type { UploadedPhoto } from '../storage/public-photos.service';
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -41,6 +42,9 @@ export interface GiftTemplateView {
   sortOrder: number;
   occasions: string[];
   bookingStyle: GiftTemplateRow['booking_style'];
+  /** Online vouchers: where the recipient uses the code, and how. */
+  redeemUrl: string | null;
+  redeemNote: string | null;
   createdAt: string;
   updatedAt: string;
   /** Partners that sell this gift, and on what terms. */
@@ -89,7 +93,12 @@ const FIELD_MAP: Record<string, string> = {
   sortOrder: 'sort_order',
   occasions: 'occasions',
   bookingStyle: 'booking_style',
+  redeemUrl: 'redeem_url',
+  redeemNote: 'redeem_note',
 };
+
+const ONLINE_NEEDS_LINK =
+  'Add the website or Instagram link people use to redeem an online voucher.';
 
 /** `undefined` = not provided (skipped). `null` = explicitly clear. */
 function toRowValues(dto: object): Record<string, unknown> {
@@ -171,6 +180,8 @@ function toView(
     sortOrder: (row.sort_order as number | undefined) ?? 0,
     occasions: row.occasions ?? [],
     bookingStyle: row.booking_style ?? 'pickup',
+    redeemUrl: row.redeem_url ?? null,
+    redeemNote: row.redeem_note ?? null,
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,
     sellers,
@@ -307,6 +318,9 @@ export class OpsGiftsService {
     meta: RequestMeta,
   ): Promise<GiftTemplateView> {
     await this.assertNameFree(dto.name);
+    if (dto.bookingStyle === 'online' && !dto.redeemUrl) {
+      throw new BadRequestException(ONLINE_NEEDS_LINK);
+    }
     const row = await this.repository.create({
       ...toRowValues(dto),
       // A new gift is a draft unless ops says otherwise. The column
@@ -354,6 +368,15 @@ export class OpsGiftsService {
       if (!sameValue(existing[column], value)) {
         changed[column] = value;
       }
+    }
+
+    // The database refuses an online voucher with no link; say why in
+    // ops' words instead of a 500.
+    const style = (changed.booking_style ?? existing.booking_style) as string;
+    const link =
+      'redeem_url' in changed ? changed.redeem_url : existing.redeem_url;
+    if (style === 'online' && !link) {
+      throw new BadRequestException(ONLINE_NEEDS_LINK);
     }
 
     // Nothing actually different — don't write, and don't put a

@@ -274,6 +274,11 @@ export class RevealService {
     const giftTemplate = await this.giftsService.findById(
       order.gift_template_id,
     );
+    if (giftTemplate.booking_style === 'online') {
+      throw new BadRequestException(
+        "This gift is used online, so there's nothing to book.",
+      );
+    }
     const redemption =
       giftTemplate.delivery_type === FulfillmentType.DigitalVoucher &&
       order.status === OrderStatus.RevealOpened
@@ -468,6 +473,13 @@ export class RevealService {
       bookingStyle: giftTemplate.booking_style ?? 'pickup',
       theme: order.reveal_theme,
     };
+    if (
+      giftTemplate.booking_style === 'online' &&
+      typeof giftTemplate.redeem_url === 'string'
+    ) {
+      view.redeemUrl = giftTemplate.redeem_url;
+      if (giftTemplate.redeem_note) view.redeemNote = giftTemplate.redeem_note;
+    }
     if (giftTemplate.delivery_type === FulfillmentType.DigitalVoucher) {
       view.minNoticeMinutes = minNoticeMinutes(giftTemplate);
       view.missedBookings = order.pickup_no_shows ?? 0;

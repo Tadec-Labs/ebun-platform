@@ -160,7 +160,12 @@ export const OCCASION_OPTIONS: { value: Occasion; label: string }[] = OCCASIONS.
 
 export const BOOKING_STYLE_OPTIONS: { value: BookingStyle; label: string }[] = BOOKING_STYLES.map((value) => ({
   value,
-  label: value === "pickup" ? "Walk in — collect any time they're open" : "Appointment — recipient books a slot",
+  label:
+    value === "pickup"
+      ? "Walk in — collect any time they're open"
+      : value === "appointment"
+        ? "Appointment — recipient books a slot"
+        : "Online — used on the shop's website or Instagram",
 }));
 
 export type { BookingStyle, Occasion };
@@ -226,6 +231,9 @@ export interface GiftTemplate {
   featured: boolean;
   occasions: Occasion[];
   bookingStyle: BookingStyle;
+  /** Online vouchers: the shop link recipients get, and how to use the code there. */
+  redeemUrl?: string | null;
+  redeemNote?: string | null;
   sortOrder: number;
   /** Partners that sell this gift. */
   sellers: GiftSeller[];

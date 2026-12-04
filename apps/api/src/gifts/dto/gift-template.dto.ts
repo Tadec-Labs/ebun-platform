@@ -5,6 +5,7 @@ import {
   IsBoolean,
   IsEmpty,
   IsIn,
+  IsNotEmpty,
   IsInt,
   IsOptional,
   IsString,
@@ -138,6 +139,19 @@ export class CreateGiftTemplateDto {
   @IsOptional()
   @IsIn(BOOKING_STYLES)
   bookingStyle?: BookingStyle;
+
+  /** Online vouchers: the merchant's shop, shown to recipients as a button. */
+  @IsOptional()
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(300)
+  redeemUrl?: string;
+
+  /** Online vouchers: one line on how to use the code there. */
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  redeemNote?: string;
 }
 
 /**
@@ -237,4 +251,19 @@ export class UpdateGiftTemplateDto {
   @IsOptional()
   @IsIn(BOOKING_STYLES)
   bookingStyle?: BookingStyle;
+
+  /** Online vouchers: the merchant's shop, shown to recipients as a button. */
+  @ValidateIf((_, value) => value !== null)
+  @IsOptional()
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(300)
+  redeemUrl?: string | null;
+
+  /** Online vouchers: one line on how to use the code there. */
+  @ValidateIf((_, value) => value !== null)
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  redeemNote?: string | null;
 }

@@ -251,6 +251,21 @@ export function GiftForm({ gift, partners = [] }: { gift?: GiftTemplate; partner
               ))}
             </select>
           </Field>
+          <Field label="Shop link" hint="Online vouchers only: the https website or Instagram where the code is used." wide>
+            <input
+              name="redeemUrl"
+              type="url"
+              inputMode="url"
+              maxLength={300}
+              pattern="https://.*"
+              placeholder="https://"
+              defaultValue={gift?.redeemUrl ?? ""}
+              className={input}
+            />
+          </Field>
+          <Field label="How to use it" hint="Online vouchers only, one line, e.g. “Enter the code at checkout.”" wide>
+            <input name="redeemNote" maxLength={200} defaultValue={gift?.redeemNote ?? ""} className={input} />
+          </Field>
           <Field label="Timing note" hint="Shown to the sender, e.g. “Same day if ordered by 1pm”." wide>
             <input name="deliveryWindow" maxLength={120} defaultValue={gift?.deliveryWindow ?? ""} className={input} />
           </Field>

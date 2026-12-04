@@ -11,6 +11,9 @@ export interface GiftTemplateRow {
   category: GiftCategory; // matches the schema's check constraint
   occasions: string[];
   booking_style: BookingStyle;
+  /** Online vouchers only: https link to the merchant's shop, and how to use the code there. */
+  redeem_url?: string | null;
+  redeem_note?: string | null;
   /** Minimum booking notice in minutes; null = the category default (see min-notice.ts). */
   min_notice_minutes?: number | null;
   image_url: string | null;

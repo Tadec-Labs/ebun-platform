@@ -3,6 +3,7 @@ import { validate } from 'class-validator';
 import {
   CreateVendorDto,
   UpdateVendorDto,
+  RequestVendorItemDto,
   UpsertOfferingDto,
 } from './vendor.dto';
 
@@ -124,5 +125,16 @@ describe('UpsertOfferingDto', () => {
       vendorPrice: value,
     });
     expect(fields).toContain('vendorPrice');
+  });
+});
+
+describe('RequestVendorItemDto', () => {
+  it('a partner cannot set an online style themselves: ops adds the shop link', async () => {
+    const { fields } = await errorsFor(RequestVendorItemDto, {
+      name: 'Gift box',
+      inStorePrice: 500000,
+      bookingStyle: 'online',
+    });
+    expect(fields).toContain('bookingStyle');
   });
 });

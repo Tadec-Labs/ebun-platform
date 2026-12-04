@@ -430,6 +430,10 @@ export class SetOfferingAvailabilityDto {
  * price, so it is the one number they are trusted to give — and it is
  * still checked by ops against the counter before anything goes on sale.
  */
+const PARTNER_BOOKING_STYLES = BOOKING_STYLES.filter(
+  (style) => style !== 'online',
+);
+
 export class RequestVendorItemDto {
   @Transform(trim)
   @IsString()
@@ -450,10 +454,13 @@ export class RequestVendorItemDto {
   @Max(50_000_000)
   inStorePrice!: number;
 
-  /** A massage is booked as an appointment; a cake is collected. */
+  /**
+   * A massage is booked as an appointment; a cake is collected. 'online'
+   * is ops-only: it needs the shop link, which ops checks and adds.
+   */
   @IsOptional()
-  @IsIn(BOOKING_STYLES)
-  bookingStyle?: BookingStyle;
+  @IsIn(PARTNER_BOOKING_STYLES)
+  bookingStyle?: Exclude<BookingStyle, 'online'>;
 }
 
 /**
