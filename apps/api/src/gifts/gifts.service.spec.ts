@@ -1,5 +1,6 @@
 import { PricingService } from '../pricing/pricing.service';
 import { NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { FulfillmentType } from '@ebun/types';
 import {
@@ -48,6 +49,8 @@ function offering(
 
 describe('GiftsService', () => {
   let sut: GiftsService;
+  /** DELIVERY as the env holds it; unset means doorstep gifts are off. */
+  let deliveryFlag: string | undefined;
   let repository: {
     findById: jest.Mock;
     findAllAvailable: jest.Mock;
@@ -56,6 +59,7 @@ describe('GiftsService', () => {
   };
 
   beforeEach(async () => {
+    deliveryFlag = undefined;
     repository = {
       findById: jest.fn(),
       findAllAvailable: jest.fn(),
@@ -74,6 +78,14 @@ describe('GiftsService', () => {
         GiftsService,
         { provide: GiftTemplatesRepository, useValue: repository },
         PricingService,
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn((key: string) =>
+              key === 'DELIVERY' ? deliveryFlag : undefined,
+            ),
+          },
+        },
       ],
     }).compile();
 
@@ -205,6 +217,75 @@ describe('GiftsService', () => {
       const result = await sut.listAvailable();
 
       expect(result).toEqual([]);
+    });
+  });
+
+  describe('the DELIVERY switch', () => {
+    const doorstep = () =>
+      makeTemplate({
+        id: 'hamper',
+        name: 'Hamper',
+        delivery_type: FulfillmentType.Physical,
+        requires_address: true,
+      });
+
+    beforeEach(() => {
+      repository.findTemplateIdsWithAvailableVendor.mockResolvedValue(
+        new Set(['template-1', 'hamper']),
+      );
+      repository.findSellableOfferings.mockResolvedValue([
+        offering('template-1'),
+        offering('hamper'),
+      ]);
+    });
+
+    it('listAvailable omits physical gifts when DELIVERY is unset', async () => {
+      repository.findAllAvailable.mockResolvedValue([
+        makeTemplate({ id: 'template-1' }),
+        doorstep(),
+      ]);
+
+      const ids = (await sut.listAvailable()).map((g) => g.id);
+
+      expect(ids).toEqual(['template-1']);
+    });
+
+    it('listAvailable includes physical gifts when DELIVERY=true', async () => {
+      deliveryFlag = 'true';
+      repository.findAllAvailable.mockResolvedValue([
+        makeTemplate({ id: 'template-1' }),
+        doorstep(),
+      ]);
+
+      const ids = (await sut.listAvailable()).map((g) => g.id);
+
+      expect(ids).toEqual(['template-1', 'hamper']);
+    });
+
+    it('findAvailableById refuses a physical gift when delivery is off', async () => {
+      repository.findById.mockResolvedValue(doorstep());
+
+      await expect(sut.findAvailableById('hamper')).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(sut.findAvailableById('hamper', 'akure')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('findAvailableById accepts a physical gift when DELIVERY=true', async () => {
+      deliveryFlag = 'true';
+      const template = doorstep();
+      repository.findById.mockResolvedValue(template);
+
+      await expect(sut.findAvailableById('hamper')).resolves.toBe(template);
+    });
+
+    it('findById still returns a physical gift when delivery is off', async () => {
+      const template = doorstep();
+      repository.findById.mockResolvedValue(template);
+
+      await expect(sut.findById('hamper')).resolves.toBe(template);
     });
   });
 

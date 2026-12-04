@@ -208,6 +208,7 @@ export interface GiftSeller {
 /** Why a gift isn't on /send, in ops' words. */
 export const NOT_LIVE_REASON: Record<NonNullable<GiftTemplate["notLiveBecause"]>, string> = {
   off_sale: "Off sale",
+  delivery_off: "Doorstep delivery is switched off",
   no_partner: "No partner sells it",
   partner_not_approved: "Partner waiting for approval",
   partner_paused: "Partner marked it sold out",
@@ -238,7 +239,7 @@ export interface GiftTemplate {
   sellers: GiftSeller[];
   /** True exactly when senders can see and buy it on /send. */
   live: boolean;
-  notLiveBecause: null | "off_sale" | "no_partner" | "partner_not_approved" | "partner_paused";
+  notLiveBecause: null | "off_sale" | "delivery_off" | "no_partner" | "partner_not_approved" | "partner_paused";
   createdAt: string;
   updatedAt: string;
 }

@@ -108,6 +108,11 @@ class EnvironmentVariables {
   @IsString()
   CORPORATE_SELF_SERVE?: string;
 
+  /** "true" sells doorstep (delivered) gifts. Unset = SendEbun is voucher-only: they're hidden and refused; deliveries already paid for still finish. */
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  DELIVERY?: string;
+
   /** "true" opens group gifting: starting a pot and chipping in. Unset = both are 404s; pots already running keep working. */
   @IsOptional()
   @IsString()
