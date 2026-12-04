@@ -1,5 +1,6 @@
 import { PublicPhotosService } from '../storage/public-photos.service';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -47,8 +48,10 @@ describe('OpsGiftsService', () => {
   let repository: Record<string, jest.Mock>;
   let audit: { record: jest.Mock };
   let photos: { upload: jest.Mock; deleteIfOurs: jest.Mock };
+  let deliveryFlag: string | undefined;
 
   beforeEach(async () => {
+    deliveryFlag = undefined;
     repository = {
       findAllForOps: jest.fn().mockResolvedValue([]),
       findById: jest.fn().mockResolvedValue(null),
@@ -76,6 +79,14 @@ describe('OpsGiftsService', () => {
         { provide: GiftTemplatesRepository, useValue: repository },
         { provide: AuditService, useValue: audit },
         { provide: PublicPhotosService, useValue: photos },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn((key: string) =>
+              key === 'DELIVERY' ? deliveryFlag : undefined,
+            ),
+          },
+        },
       ],
     }).compile();
 
@@ -92,6 +103,27 @@ describe('OpsGiftsService', () => {
       proposed_price: null,
       vendors: { business_name: 'Unique Catering', active: true },
       ...over,
+    });
+
+    it('a doorstep gift is hidden while DELIVERY is off, and says so', async () => {
+      repository.findAllForOps.mockResolvedValue([
+        row({
+          id: 'gift-1',
+          available: true,
+          delivery_type: FulfillmentType.Physical,
+        }),
+      ]);
+      repository.findSellersForOps.mockResolvedValue([seller()]);
+
+      const [hidden] = await sut.list();
+      expect([hidden.live, hidden.notLiveBecause]).toEqual([
+        false,
+        'delivery_off',
+      ]);
+
+      deliveryFlag = 'true';
+      const [shown] = await sut.list();
+      expect([shown.live, shown.notLiveBecause]).toEqual([true, null]);
     });
 
     it('is live only when on sale AND an active partner sells it', async () => {
