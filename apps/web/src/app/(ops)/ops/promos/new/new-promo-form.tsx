@@ -51,7 +51,23 @@ export function NewPromoForm({ offers }: { offers: { value: string; label: strin
       }}
     >
       <Field label="Gift and sponsor" hint="The partner gives this voucher and redeems it on their counter link." wide>
-        <select className={input} value={values.offer} onChange={set("offer")}>
+        <select
+          className={input}
+          value={values.offer}
+          onChange={(e) => {
+            const next = offers.find((o) => o.value === e.target.value);
+            setValues((v) => {
+              const prev = offers.find((o) => o.value === v.offer);
+              // Keep "From" in step with the sponsor, unless ops typed their own.
+              const untouched = !prev || v.senderDisplayName === `SendEbun x ${prev.sponsor}`;
+              return {
+                ...v,
+                offer: e.target.value,
+                senderDisplayName: untouched && next ? `SendEbun x ${next.sponsor}` : v.senderDisplayName,
+              };
+            });
+          }}
+        >
           {offers.map((offer) => (
             <option key={offer.value} value={offer.value}>
               {offer.label}
