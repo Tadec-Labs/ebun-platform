@@ -118,6 +118,8 @@ export interface VendorRedemption {
   orderNumber: string | null;
   recipientName: string | null;
   giftName: string | null;
+  /** kobo — what the voucher covers. Absent from an API that predates it. */
+  voucherValue?: number | null;
   expiresAt: string;
   completedAt: string | null;
   redeemable: boolean;

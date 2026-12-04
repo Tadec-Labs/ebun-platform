@@ -47,6 +47,8 @@ export interface RedemptionLookupView {
   orderNumber: string | null;
   recipientName: string | null;
   giftName: string | null;
+  /** kobo — what the voucher covers. Anything above it, the customer pays the shop. */
+  voucherValue: number | null;
   expiresAt: string;
   completedAt: string | null;
   /** True only when a confirm would actually succeed right now. */
@@ -132,6 +134,7 @@ export class RedemptionsService {
       orderNumber: row.orders?.order_number ?? null,
       recipientName: row.orders?.recipient_name ?? null,
       giftName: row.orders?.gift_templates?.name ?? null,
+      voucherValue: row.orders?.gift_value ?? null,
       expiresAt: row.expires_at,
       completedAt: row.completed_at,
       redeemable,

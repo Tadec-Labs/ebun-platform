@@ -111,6 +111,8 @@ export interface RevealPayload {
   giftName?: string;
   /** pickup = "when are you collecting?"; appointment = "book your appointment" (spa, studio); online = use the code on the shop's site. */
   bookingStyle?: "pickup" | "appointment" | "online";
+  /** Voucher gifts: what the code covers, in kobo. */
+  voucherValue?: number;
   /** Online vouchers: the shop's https link, and how to use the code there. */
   redeemUrl?: string;
   redeemNote?: string;

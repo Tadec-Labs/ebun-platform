@@ -38,6 +38,7 @@ const lookupRow = (over: Record<string, unknown> = {}) => ({
     recipient_name: 'John',
     status: OrderStatus.RevealOpened,
     gift_template_id: 'gift-1',
+    gift_value: 800000,
     gift_templates: { name: 'A Pizza, On Him' },
   },
   ...over,
@@ -163,6 +164,16 @@ describe('RedemptionsService — collection by fallback code', () => {
       expect(view.redeemable).toBe(false);
       expect(view.blockedReason).toMatch(/hasn't opened and claimed/i);
     });
+  });
+
+  it('the counter sees what the voucher is worth before confirming', async () => {
+    repository.findByFallbackCode.mockResolvedValue(lookupRow());
+
+    const view = await sut.lookupForVendor('EBN-7K2-9XQ', () =>
+      Promise.resolve(true),
+    );
+
+    expect(view.voucherValue).toBe(800000);
   });
 
   describe('scoping a lookup to one vendor', () => {

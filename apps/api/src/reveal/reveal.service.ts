@@ -481,6 +481,7 @@ export class RevealService {
       if (giftTemplate.redeem_note) view.redeemNote = giftTemplate.redeem_note;
     }
     if (giftTemplate.delivery_type === FulfillmentType.DigitalVoucher) {
+      view.voucherValue = order.gift_value;
       view.minNoticeMinutes = minNoticeMinutes(giftTemplate);
       view.missedBookings = order.pickup_no_shows ?? 0;
     }

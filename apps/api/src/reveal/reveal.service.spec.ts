@@ -673,6 +673,24 @@ describe('RevealService', () => {
       expect(result.redeemUrl).toBeUndefined();
     });
 
+    it('reveal view carries voucherValue equal to order.gift_value', async () => {
+      orders.findByRevealToken.mockResolvedValue(
+        makeOrder({ status: OrderStatus.RevealOpened, gift_value: 200000 }),
+      );
+      gifts.findById.mockResolvedValue({
+        id: 'template-1',
+        name: 'Voucher',
+        description: null,
+        image_url: null,
+        delivery_type: FulfillmentType.DigitalVoucher,
+      });
+      redemptions.findByOrderId.mockResolvedValue(null);
+
+      const result = await sut.view('reveal-token-1');
+
+      expect(result.voucherValue).toBe(200000);
+    });
+
     describe('after collection', () => {
       beforeEach(() => {
         orders.findByRevealToken.mockResolvedValue(
