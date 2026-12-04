@@ -14,6 +14,7 @@ describe('RedemptionsService', () => {
     findByOrderId: jest.Mock;
     vendorPayoutFor: jest.Mock;
     recordVendorCredit: jest.Mock;
+    promoIdFor: jest.Mock;
   };
   let ordersService: { transitionNormal: jest.Mock };
 
@@ -26,6 +27,7 @@ describe('RedemptionsService', () => {
       // ₦7,200: the vendor's agreed price on a ₦8,000 gift at a 90% share
       vendorPayoutFor: jest.fn().mockResolvedValue(720000),
       recordVendorCredit: jest.fn().mockResolvedValue(undefined),
+      promoIdFor: jest.fn().mockResolvedValue(null),
     };
     ordersService = {
       transitionNormal: jest.fn().mockResolvedValue(undefined),
@@ -138,6 +140,47 @@ describe('RedemptionsService', () => {
         order_id: 'order-1',
         status: 'completed',
       });
+    });
+
+    it('completing a promo redemption credits no vendor and triggers no payout', async () => {
+      repository.attemptRedemption.mockResolvedValue({
+        id: 'redemption-1',
+        order_id: 'order-1',
+        status: 'completed',
+      });
+      repository.promoIdFor.mockResolvedValue('promo-1');
+
+      const result = await sut.complete(params);
+
+      expect(result.status).toBe('completed');
+      expect(repository.vendorPayoutFor).not.toHaveBeenCalled();
+      expect(repository.recordVendorCredit).not.toHaveBeenCalled();
+      expect(autoPayouts.payVendorSoon).not.toHaveBeenCalled();
+      expect(ordersService.transitionNormal).toHaveBeenCalledWith(
+        'order-1',
+        OrderStatus.RevealOpened,
+        OrderStatus.Redeemed,
+        { type: 'vendor' },
+        undefined,
+      );
+    });
+
+    it('a normal redemption still credits the vendor and pays them', async () => {
+      repository.attemptRedemption.mockResolvedValue({
+        id: 'redemption-1',
+        order_id: 'order-1',
+        status: 'completed',
+      });
+
+      await sut.complete(params);
+
+      expect(repository.promoIdFor).toHaveBeenCalledWith('order-1');
+      expect(repository.recordVendorCredit).toHaveBeenCalledWith(
+        'order-1',
+        'vendor-1',
+        720000,
+      );
+      expect(autoPayouts.payVendorSoon).toHaveBeenCalledWith('vendor-1');
     });
 
     it('credits the collecting vendor with their agreed price on the order', async () => {

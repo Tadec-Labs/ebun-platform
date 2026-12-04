@@ -18,7 +18,12 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Null when it can't be a phone number.
  */
 export function normalisePhone(raw: string): string | null {
-  const compact = raw.replace(/[\s().-]/g, '');
+  const compact = raw
+    // Invisible formatting marks a contact card pastes in.
+    .replace(/\p{Cf}/gu, '')
+    .replace(/[\s().-]/g, '')
+    // "+234 0803…": the trunk 0 kept after the country code.
+    .replace(/^(\+?234)0(?=[789])/, '$1');
   if (/^0[789]\d{9}$/.test(compact)) return `+234${compact.slice(1)}`;
   if (/^[789][01]\d{8}$/.test(compact)) return `+234${compact}`;
   if (/^234\d{10}$/.test(compact)) return `+${compact}`;

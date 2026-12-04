@@ -68,6 +68,8 @@ interface TermiiTemplateResponse {
  * Termii account (with a real approved template) before depending on it
  * in production.
  */
+const TERMII_TIMEOUT_MS = 8_000;
+
 @Injectable()
 export class TermiiWhatsappClientService {
   constructor(private readonly config: ConfigService) {}
@@ -101,6 +103,9 @@ export class TermiiWhatsappClientService {
         template_id: templateId,
         data: params.data,
       }),
+      // A slow Termii must not hold up the request that sent this: a
+      // stand visitor waiting on their gift, or a payment webhook.
+      signal: AbortSignal.timeout(TERMII_TIMEOUT_MS),
     });
 
     const body = (await response.json()) as TermiiTemplateResponse;

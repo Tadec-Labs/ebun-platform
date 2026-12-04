@@ -1002,6 +1002,38 @@ describe('vendor portal over HTTP', () => {
       expect(JSON.stringify(response.body)).not.toMatch(/EBN-/);
     });
 
+    it('shows a promo booking as unpaid: the partner gave that gift away', async () => {
+      asVendor();
+      vendors.listPortalOfferings.mockResolvedValue([
+        {
+          gift_template_id: GIFT_ID,
+          vendor_price: 720000,
+          gift_templates: { base_price: 800000 },
+        },
+      ]);
+      orders.findUpcomingPickups.mockResolvedValue([
+        {
+          id: ORDER_ID,
+          gift_template_id: GIFT_ID,
+          recipient_name: 'Ada',
+          pickup_at: '2026-10-12T11:30:00.000Z',
+          pickup_confirmed_at: null,
+          gift_value: 800000,
+          promo_id: 'promo-1',
+          gift_templates: { name: 'Large Pepperoni' },
+        },
+      ]);
+
+      const response = await request(app.getHttpServer())
+        .get('/vendor/pickups')
+        .set(auth)
+        .expect(200);
+
+      expect((response.body as { youReceive: unknown }[])[0].youReceive).toBe(
+        null,
+      );
+    });
+
     it('confirms a booking, scoped to this vendor, and audits it as the vendor', async () => {
       asVendor();
       orders.confirmPickup.mockResolvedValue({

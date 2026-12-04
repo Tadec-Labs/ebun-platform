@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import {
   BadGatewayException,
   ConflictException,
@@ -79,6 +80,49 @@ describe('RefundsService', () => {
   });
 
   describe('refund', () => {
+    it('refund of a promo order is refused, before anything is touched', async () => {
+      repository.findOrder.mockResolvedValue({
+        id: 'order-1',
+        status: OrderStatus.RevealOpened,
+        total_amount: 0,
+        vendor_payout_amount: null,
+        paystack_reference: null,
+        promo_id: 'promo-1',
+      });
+
+      await expect(
+        sut.refund(
+          'order-1',
+          {
+            reasonCategory: 'other',
+            reason: 'test',
+            alreadyRefundedInPaystack: false,
+          },
+          { userId: 'staff-1', role: 'ebun_admin' } as never,
+          { ipAddress: null, userAgent: null },
+        ),
+      ).rejects.toThrow(
+        new BadRequestException("Promo gifts can't be refunded."),
+      );
+      expect(repository.begin).not.toHaveBeenCalled();
+      expect(paystack.createRefund).not.toHaveBeenCalled();
+    });
+
+    it('ops is told a promo order cannot be refunded', async () => {
+      repository.findOrder.mockResolvedValue({
+        id: 'order-1',
+        status: OrderStatus.RevealOpened,
+        total_amount: 0,
+        vendor_payout_amount: null,
+        paystack_reference: null,
+        promo_id: 'promo-1',
+      });
+
+      const view = await sut.forOrder('order-1');
+
+      expect(view.cannotRefundBecause).toBe("Promo gifts can't be refunded.");
+    });
+
     it('checks and voids under one lock, asks Paystack for the full amount, then closes the order', async () => {
       await sut.refund('order-1', INPUT, STAFF, META);
 
@@ -184,6 +228,16 @@ describe('RefundsService', () => {
           OrderStatus.Refunded,
         ),
       );
+      // First read: the promo check before anything starts. Second: the
+      // status it moved to while the refund was in flight.
+      repository.findOrder.mockResolvedValueOnce({
+        id: 'order-1',
+        status: OrderStatus.RevealOpened,
+        total_amount: 840000,
+        vendor_payout_amount: null,
+        paystack_reference: 'ebun_ref_1',
+        promo_id: null,
+      });
       repository.findOrder.mockResolvedValueOnce({
         id: 'order-1',
         status: OrderStatus.Expired,

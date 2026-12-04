@@ -84,6 +84,9 @@ const REFUSAL_MESSAGE: Record<RefundRefusal, string> = {
   already_refunding: 'A refund for this order is already under way.',
 };
 
+/** A merchant gave the voucher away: nobody paid, so there's nothing to return. */
+const PROMO_NOT_REFUNDABLE = "Promo gifts can't be refunded.";
+
 /**
  * Refunds started from /ops — the whole sender payment, back to the card
  * or account that paid.
@@ -122,7 +125,9 @@ export class RefundsService {
     if (!order) throw new NotFoundException('Order not found.');
 
     let cannotRefundBecause: string | null = null;
-    if (refunds.some((refund) => refund.status !== 'failed')) {
+    if (order.promo_id) {
+      cannotRefundBecause = PROMO_NOT_REFUNDABLE;
+    } else if (refunds.some((refund) => refund.status !== 'failed')) {
       cannotRefundBecause =
         order.status === OrderStatus.Refunded
           ? 'Already refunded.'
@@ -150,6 +155,11 @@ export class RefundsService {
     staff: StaffContext,
     meta: RequestMeta,
   ): Promise<OrderRefundsView> {
+    const order = await this.repository.findOrder(orderId);
+    if (order?.promo_id) {
+      throw new BadRequestException(PROMO_NOT_REFUNDABLE);
+    }
+
     let begun: Awaited<ReturnType<RefundsRepository['begin']>>;
     try {
       begun = await this.repository.begin({

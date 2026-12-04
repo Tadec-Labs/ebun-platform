@@ -117,7 +117,10 @@ export class VendorPortalService {
     return rows.map((row) => ({
       // The same figure they'll be credited: their share of what the
       // sender paid, even if the price has changed since.
-      youReceive: youReceiveFor(offeringOf.get(row.gift_template_id), row),
+      // A promo gift was given away by this partner: nothing is owed.
+      youReceive: row.promo_id
+        ? null
+        : youReceiveFor(offeringOf.get(row.gift_template_id), row),
       orderId: row.id,
       giftName: row.gift_templates?.name ?? 'Gift',
       recipientFirstName:
