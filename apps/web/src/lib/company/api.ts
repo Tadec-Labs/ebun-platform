@@ -50,6 +50,10 @@ export interface Campaign {
   };
   sendAt: string | null;
   giftDays: number;
+  /** Where most of the people are. Absent on an API from before cities. */
+  defaultCity?: string | null;
+  /** Cities SendEbun serves today. Absent on an API from before cities. */
+  cities?: { slug: string; name: string; state: string | null }[];
   options: CampaignGiftOption[];
   recipientsCount: number;
   quote: CampaignQuote | null;
@@ -70,6 +74,10 @@ export interface CampaignCatalogueItem {
   giftValue: number;
   deliveryFee: number;
   seatPrice: number;
+  /** Works anywhere in Nigeria. */
+  nationwide?: boolean;
+  /** City slugs where a shop hands it over. */
+  cities?: string[];
 }
 
 export interface CampaignPerson {
@@ -78,6 +86,8 @@ export interface CampaignPerson {
   phone: string;
   email: string | null;
   note: string | null;
+  /** Their own city; null = the campaign's main city. */
+  city?: string | null;
 }
 
 export type RecipientStage =

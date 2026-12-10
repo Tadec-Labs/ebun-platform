@@ -1,3 +1,4 @@
+import { CitiesModule } from '../cities/cities.module';
 import { Module } from '@nestjs/common';
 import { AlertsModule } from '../alerts/alerts.module';
 import { AuditModule } from '../audit/audit.module';
@@ -29,6 +30,7 @@ import { OpsCampaignsController } from './ops-campaigns.controller';
     AuditModule,
     AuthModule,
     AlertsModule,
+    CitiesModule,
     FulfillmentModule,
     GiftsModule,
     MediaModule,
