@@ -21,7 +21,7 @@ import { PartnerSignupService } from './partner-signup.service';
 /**
  * Public: a business signs itself up as a partner. 404s until
  * PARTNER_SELF_SERVE=true, so the web page can fall back to WhatsApp.
- * Throttled hard (3 an hour per IP): each call creates a partner row.
+ * Throttled hard (5 an hour per IP; the page checks the number first so typos don't spend these): each call creates a partner row.
  * JSON, or multipart with the first gift's optional `photo`.
  */
 @Controller('partners')
@@ -30,7 +30,7 @@ export class PartnerSignupController {
 
   @Post('signup')
   @HttpCode(201)
-  @Throttle({ default: { limit: 3, ttl: 3_600_000 } })
+  @Throttle({ default: { limit: 5, ttl: 3_600_000 } })
   @UseInterceptors(
     FileInterceptor('photo', {
       limits: { fileSize: MAX_PHOTO_BYTES, files: 1 },

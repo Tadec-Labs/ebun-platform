@@ -74,6 +74,11 @@ const nigerianPhoneOrNull = ({ value }: { value: unknown }): unknown => {
   if (compact === '') return null;
   if (/^0\d{10}$/.test(compact)) return `+234${compact.slice(1)}`;
   if (/^234\d{10}$/.test(compact)) return `+${compact}`;
+  // Typed without the leading 0 ("803 123 4567"), or with it after the
+  // country code ("+234 0803…"): both are common and both mean the same.
+  if (/^[789][01]\d{8}$/.test(compact)) return `+234${compact}`;
+  if (/^\+?2340\d{10}$/.test(compact))
+    return `+234${compact.replace(/^\+?2340/, '')}`;
   return compact;
 };
 

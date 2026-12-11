@@ -32,6 +32,7 @@ export function CityScreen({
   hasNationwide = false,
   companiesOpen,
   eventsOpen = false,
+  partnersOpen = false,
   lastCity = null,
   onChoose,
   onElsewhere,
@@ -45,6 +46,7 @@ export function CityScreen({
   companiesOpen: boolean;
   /** /events/new is open (EVENTS). */
   eventsOpen?: boolean;
+  partnersOpen?: boolean;
   /**
    * The city picked last time on this phone. Marked, never pre-selected:
    * the city belongs to whoever receives the gift, and that changes
@@ -145,7 +147,7 @@ export function CityScreen({
               all the first glance takes in. */}
           <div className="mt-auto pt-8">
             <ContinueList />
-            <OtherWays companiesOpen={companiesOpen} eventsOpen={eventsOpen} />
+            <OtherWays companiesOpen={companiesOpen} eventsOpen={eventsOpen} partnersOpen={partnersOpen} />
             <PolicyLinks className="pt-6" />
           </div>
         </Stage>

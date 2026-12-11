@@ -34,6 +34,22 @@ type CategoryId = (typeof CATEGORIES)[number]["id"];
  */
 const PARTNER_SHARE = 0.9;
 
+/**
+ * The API's reading of a Nigerian number (nigerianPhoneOrNull), checked
+ * here first: each try counts toward the hourly sign-up limit, so a typo
+ * should never cost one. Null = not a number we can use.
+ */
+function whatsappOrNull(raw: string): string | null {
+  const c = raw.replace(/[\s()-]/g, "");
+  if (/^0[789][01]\d{8}$/.test(c)) return `+234${c.slice(1)}`;
+  if (/^[789][01]\d{8}$/.test(c)) return `+234${c}`;
+  if (/^\+?234[789][01]\d{8}$/.test(c)) return `+${c.replace(/^\+/, "")}`;
+  if (/^\+?2340[789][01]\d{8}$/.test(c)) return `+234${c.replace(/^\+?2340/, "")}`;
+  // Abroad (diaspora-run shops): anything in international form.
+  if (/^\+[1-9]\d{6,14}$/.test(c) && !c.startsWith("+234")) return c;
+  return null;
+}
+
 const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 
 export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl: string }) {
@@ -80,8 +96,14 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const whatsapp = whatsappOrNull(String(form.get("whatsappNumber") ?? ""));
+    if (!whatsapp) {
+      setError("Check your WhatsApp number. It should look like 0803 123 4567.");
+      return;
+    }
     const body = new FormData();
-    for (const key of ["businessName", "ownerName", "whatsappNumber", "citySlug", "website"]) {
+    body.set("whatsappNumber", whatsapp);
+    for (const key of ["businessName", "ownerName", "citySlug", "website"]) {
       const value = String(form.get(key) ?? "").trim();
       if (value) body.set(key, value);
     }

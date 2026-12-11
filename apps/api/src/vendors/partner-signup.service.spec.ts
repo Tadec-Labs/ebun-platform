@@ -1,3 +1,4 @@
+import { plainToInstance } from 'class-transformer';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { EmailSenderService } from '../alerts/email-sender.service';
@@ -213,5 +214,18 @@ describe('PartnerSignupService', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(repository.create).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('PartnerSignupDto WhatsApp number', () => {
+  it.each([
+    ['0803 412 7781', '+2348034127781'],
+    ['803 412 7781', '+2348034127781'],
+    ['+234 0803 412 7781', '+2348034127781'],
+    ['2348034127781', '+2348034127781'],
+    ['+44 7700 900123', '+447700900123'],
+  ])('reads %s as %s', (typed, stored) => {
+    const dto = plainToInstance(PartnerSignupDto, { whatsappNumber: typed });
+    expect(dto.whatsappNumber).toBe(stored);
   });
 });

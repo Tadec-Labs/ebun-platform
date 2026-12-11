@@ -104,6 +104,7 @@ export function SendExperience({
   companiesOpen,
   groupGifting = false,
   eventsOpen = false,
+  partnersOpen = false,
 }: {
   catalog: GiftCatalogItem[];
   catalogReachable: boolean;
@@ -119,6 +120,7 @@ export function SendExperience({
   groupGifting?: boolean;
   /** /events/new is open (EVENTS): link to it under More ways. */
   eventsOpen?: boolean;
+  partnersOpen?: boolean;
 }) {
   const [phase, setPhase] = useState<Phase>("gift");
   // The gift step's moment tab; shared by the heading and the list.
@@ -191,6 +193,7 @@ export function SendExperience({
         hasNationwide={catalog.some((item) => item.nationwide)}
         companiesOpen={companiesOpen}
         eventsOpen={eventsOpen}
+        partnersOpen={partnersOpen}
         lastCity={lastCity}
         onChoose={(choice) => chooseCity(choice.slug)}
         onElsewhere={() => chooseCity("elsewhere")}
@@ -252,7 +255,7 @@ export function SendExperience({
                 interlude={<RevealTeaser />}
               />
               <div className="mt-12">
-                <OtherWays companiesOpen={companiesOpen} eventsOpen={eventsOpen} />
+                <OtherWays companiesOpen={companiesOpen} eventsOpen={eventsOpen} partnersOpen={partnersOpen} />
                 <PolicyLinks className="pt-6" />
               </div>
               {/* Room for the bottom bar, so it never covers the last row. */}

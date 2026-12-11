@@ -4,6 +4,7 @@ import {
   eventsEnabled,
   groupGiftingEnabled,
   mediaMessagesEnabled,
+  partnerSelfServeEnabled,
   whatsappAutoDeliveryEnabled,
 } from "@/lib/feature-flags";
 import { getCities } from "@/lib/cities/cities";
@@ -28,6 +29,7 @@ export default async function SendPage() {
       companiesOpen={corporateSelfServeEnabled()}
       groupGifting={groupGiftingEnabled()}
       eventsOpen={eventsEnabled()}
+      partnersOpen={partnerSelfServeEnabled()}
     />
   );
 }
