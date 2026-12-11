@@ -1,9 +1,16 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EmailSenderService } from '../alerts/email-sender.service';
 import { AuditService } from '../audit/audit.service';
 import { CitiesService } from '../cities/cities.service';
+import type { UploadedPhoto } from '../storage/public-photos.service';
 import { PartnerSignupDto } from './dto/vendor.dto';
+import { VendorPortalService } from './vendor-portal.service';
 import { VendorRow, VendorsRepository } from './vendors.repository';
 import type { RequestMeta } from './vendors.service';
 
@@ -16,6 +23,8 @@ import type { RequestMeta } from './vendors.service';
 export interface PartnerSignupAnswer {
   received: true;
   portalToken: string | null;
+  /** False when a first gift was sent but couldn't be saved; the partner adds it again from their page. */
+  giftAdded: boolean;
 }
 
 const ALREADY_SIGNED_UP =
@@ -40,6 +49,7 @@ export class PartnerSignupService {
     private readonly email: EmailSenderService,
     private readonly audit: AuditService,
     private readonly config: ConfigService,
+    private readonly portal: VendorPortalService,
   ) {}
 
   isEnabled(): boolean {
@@ -49,8 +59,18 @@ export class PartnerSignupService {
   async signup(
     dto: PartnerSignupDto,
     meta: RequestMeta,
+    photo?: UploadedPhoto,
   ): Promise<PartnerSignupAnswer> {
-    if (dto.website) return { received: true, portalToken: null };
+    if (dto.website)
+      return { received: true, portalToken: null, giftAdded: false };
+
+    const withGift = dto.giftName !== undefined || dto.giftPrice !== undefined;
+    if (
+      withGift &&
+      (dto.giftName === undefined || dto.giftPrice === undefined)
+    ) {
+      throw new BadRequestException('Give your gift a name and a price.');
+    }
 
     // One account per WhatsApp number. Telling the person this account
     // exists reveals no more than "this number sells on SendEbun", which
@@ -68,7 +88,7 @@ export class PartnerSignupService {
       email: dto.email?.toLowerCase() ?? null,
       category: dto.category,
       city_slug: citySlug,
-      pickup_address: dto.pickupAddress,
+      pickup_address: dto.pickupAddress ?? null,
       pickup_hours: dto.pickupHours ?? null,
       active: true,
       verified: false,
@@ -92,9 +112,45 @@ export class PartnerSignupService {
       ...meta,
     });
 
+    const giftAdded = withGift
+      ? await this.addFirstGift(row, dto, meta, photo)
+      : false;
+
     await this.welcome(row);
     await this.tellOps(row);
-    return { received: true, portalToken: row.portal_token };
+    return { received: true, portalToken: row.portal_token, giftAdded };
+  }
+
+  /**
+   * The gift from the first screen, through the same path as any item a
+   * partner asks to sell: created off sale, waiting for ops. Best effort:
+   * the account already exists, so a refused photo or a hiccup here must
+   * not lose it. The partner page shows "Add your first gift" instead.
+   */
+  private async addFirstGift(
+    row: VendorRow,
+    dto: PartnerSignupDto,
+    meta: RequestMeta,
+    photo?: UploadedPhoto,
+  ): Promise<boolean> {
+    try {
+      await this.portal.requestItem(
+        {
+          vendorId: row.id,
+          businessName: row.business_name,
+          onboardingStatus: 'pending',
+        },
+        { name: dto.giftName!, inStorePrice: dto.giftPrice! },
+        meta,
+        photo,
+      );
+      return true;
+    } catch (err) {
+      this.logger.warn(
+        `Partner ${row.id}: first gift not saved: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return false;
+    }
   }
 
   private portalUrl(row: VendorRow): string {
@@ -118,8 +174,8 @@ export class PartnerSignupService {
           `Thanks for signing ${row.business_name} up to SendEbun. Here is your partner link:`,
           this.portalUrl(row),
           '',
-          'Open it on the phone you use at your counter. Next:',
-          '1. Add the gifts you want to sell, with prices and photos.',
+          'Open it on the phone you use at your counter. Two things before your gifts can go on sale:',
+          '1. Add the address where customers collect.',
           '2. Add your bank details, so we can pay you.',
           '',
           'We check every partner before their gifts go on sale. We will message you on WhatsApp once you are approved, usually within a day.',

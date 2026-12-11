@@ -67,7 +67,7 @@ export function ShopForm({ initial, banks }: { initial: VendorProfile; banks: Ba
         </p>
       )}
 
-      <section className="flex flex-col gap-4">
+      <section id="collect" className="flex scroll-mt-6 flex-col gap-4">
         <h2 className="text-xl font-semibold">Where customers collect</h2>
         <label className="flex flex-col gap-2">
           <span className="text-base">Your name</span>
@@ -130,7 +130,7 @@ export function ShopForm({ initial, banks }: { initial: VendorProfile; banks: Ba
         </label>
       </section>
 
-      <section className="flex flex-col gap-4">
+      <section id="bank" className="flex scroll-mt-6 flex-col gap-4">
         <h2 className="text-xl font-semibold">Where SendEbun pays you</h2>
         {profile.bank ? (
           <div className="rounded-lg border-2 border-zinc-200 p-4 text-base">
