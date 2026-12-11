@@ -17,6 +17,8 @@ import { VendorsRepository } from './vendors.repository';
 import { VendorsService } from './vendors.service';
 import { EarningsService } from './earnings.service';
 import { PayoutsRepository } from './payouts.repository';
+import { PartnerSignupController } from './partner-signup.controller';
+import { PartnerSignupService } from './partner-signup.service';
 
 @Module({
   imports: [
@@ -31,7 +33,11 @@ import { PayoutsRepository } from './payouts.repository';
     RedemptionsModule,
     StorageModule,
   ],
-  controllers: [VendorsController, VendorPortalController],
+  controllers: [
+    VendorsController,
+    VendorPortalController,
+    PartnerSignupController,
+  ],
   providers: [
     VendorsRepository,
     VendorsService,
@@ -39,6 +45,7 @@ import { PayoutsRepository } from './payouts.repository';
     PayoutsRepository,
     EarningsService,
     VendorPortalGuard,
+    PartnerSignupService,
   ],
   exports: [VendorsService],
 })

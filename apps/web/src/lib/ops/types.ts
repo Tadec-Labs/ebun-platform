@@ -32,8 +32,13 @@ export interface VendorSummary {
   awaitingApprovalCount: number;
   /** New prices the vendor asked for, waiting on ops. */
   priceRequestCount: number;
+  /** 'pending' = signed up on their own, waiting for ops. Optional: older APIs don't send it. */
+  onboardingStatus?: OnboardingStatus;
+  selfSignedUp?: boolean;
   createdAt: string;
 }
+
+export type OnboardingStatus = "pending" | "approved" | "declined";
 
 export interface Vendor {
   id: string;
@@ -72,6 +77,13 @@ export interface Vendor {
   portalTokenRotatedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Optional: older APIs don't send these. */
+  onboardingStatus?: OnboardingStatus;
+  selfSignedUpAt?: string | null;
+  onboardingDecidedAt?: string | null;
+  onboardingNote?: string | null;
+  /** What still stops a pending partner from being approved. */
+  onboardingMissing?: string[];
 }
 
 export interface Offering {

@@ -11,11 +11,13 @@ import { GiftsService } from '../gifts/gifts.service';
 import { AutoPayoutsService } from '../payouts/auto-payouts.service';
 import {
   CreateVendorDto,
+  OnboardingDecisionDto,
   UpdateVendorDto,
   UpsertOfferingDto,
 } from './dto/vendor.dto';
 import {
   OfferingRow,
+  OnboardingStatus,
   PriceChangeRefusedError,
   VendorRow,
   VendorSummaryRow,
@@ -46,6 +48,9 @@ export interface VendorSummaryView {
   awaitingApprovalCount: number;
   /** New prices this vendor asked for, waiting on ops. */
   priceRequestCount: number;
+  /** 'pending' = signed up on their own and waiting to be checked. */
+  onboardingStatus: OnboardingStatus;
+  selfSignedUp: boolean;
   createdAt: string;
 }
 
@@ -78,6 +83,13 @@ export interface VendorView {
   autoPayouts: { on: boolean; reason: string | null };
   active: boolean;
   verified: boolean;
+  /** 'pending' = signed up on their own and waiting to be checked. Nothing of theirs can go on sale until approved. */
+  onboardingStatus: OnboardingStatus;
+  selfSignedUpAt: string | null;
+  onboardingDecidedAt: string | null;
+  onboardingNote: string | null;
+  /** What still stops a pending partner from being approved, in ops' words. Empty = ready. */
+  onboardingMissing: string[];
   totalOrders: number;
   responseTimeoutMinutes: number;
   backupVendorId: string | null;
@@ -201,6 +213,8 @@ function toSummaryView(
     offeringsCount,
     awaitingApprovalCount,
     priceRequestCount,
+    onboardingStatus: row.onboarding_status ?? 'approved',
+    selfSignedUp: Boolean(row.self_signed_up_at),
     createdAt: row.created_at,
   };
 }
@@ -227,6 +241,11 @@ function toView(row: VendorRow, autoPayoutsEnabled: boolean): VendorView {
     accountName: row.account_name,
     active: row.active,
     verified: row.verified,
+    onboardingStatus: row.onboarding_status ?? 'approved',
+    selfSignedUpAt: row.self_signed_up_at ?? null,
+    onboardingDecidedAt: row.onboarding_decided_at ?? null,
+    onboardingNote: row.onboarding_note ?? null,
+    onboardingMissing: approvalGaps(row),
     totalOrders: row.total_orders,
     responseTimeoutMinutes: row.response_timeout_minutes,
     backupVendorId: row.backup_vendor_id,
@@ -238,6 +257,21 @@ function toView(row: VendorRow, autoPayoutsEnabled: boolean): VendorView {
     updatedAt: row.updated_at,
   };
 }
+
+/**
+ * What a partner must have before ops can approve them: somewhere for
+ * recipients to go, and somewhere to send their money. Items are approved
+ * one by one afterwards, so they are not a condition here.
+ */
+export function approvalGaps(row: VendorRow): string[] {
+  const missing: string[] = [];
+  if (!row.pickup_address?.trim()) missing.push('pickup address');
+  if (!row.account_number || !row.bank_code) missing.push('bank details');
+  return missing;
+}
+
+const NOT_APPROVED_YET =
+  'This partner signed up on their own and has not been approved yet. Approve the partner first, then their items.';
 
 function toOfferingView(row: OfferingRow, vendorShare: number): OfferingView {
   const senderPrice = row.gift_templates?.base_price ?? 0;
@@ -375,6 +409,68 @@ export class VendorsService {
     });
 
     return toView(row, this.autoPayouts.enabled());
+  }
+
+  /**
+   * Approve or decline a partner who signed up on their own.
+   *
+   * Approving needs a pickup address and bank details first: approving a
+   * shop recipients can't find, or can't be paid, only moves the problem
+   * to the first order. Declining also switches the partner off, which
+   * closes their link. A declined partner can be approved later.
+   */
+  async decideOnboarding(
+    id: string,
+    dto: OnboardingDecisionDto,
+    staff: StaffContext,
+    meta: RequestMeta,
+  ): Promise<VendorView> {
+    const existing = await this.requireVendor(id);
+    const from = existing.onboarding_status ?? 'approved';
+
+    if (dto.decision === 'approve') {
+      if (from === 'approved') {
+        throw new ConflictException('This partner is already approved.');
+      }
+      const missing = approvalGaps(existing);
+      if (missing.length > 0) {
+        throw new BadRequestException(
+          `Can't approve yet: they still need to add their ${missing.join(' and ')} on their partner link.`,
+        );
+      }
+    } else if (from === 'declined') {
+      throw new ConflictException('This partner is already declined.');
+    } else if (from === 'approved' && !existing.self_signed_up_at) {
+      throw new BadRequestException(
+        'This partner was set up by ops. Switch them off instead of declining.',
+      );
+    }
+
+    const approve = dto.decision === 'approve';
+    const updated = await this.repository.update(id, {
+      onboarding_status: approve ? 'approved' : 'declined',
+      onboarding_decided_at: new Date().toISOString(),
+      onboarding_note: approve ? null : (dto.note ?? null),
+      verified: approve,
+      active: approve,
+    });
+    if (!updated) throw new NotFoundException('Vendor not found.');
+
+    await this.audit.record({
+      eventType: approve
+        ? 'vendor.onboarding_approved'
+        : 'vendor.onboarding_declined',
+      actorId: staff.userId,
+      actorType: 'admin',
+      resourceType: 'vendor',
+      resourceId: id,
+      previousState: from,
+      newState: updated.onboarding_status,
+      metadata: { businessName: updated.business_name, note: dto.note ?? null },
+      ...meta,
+    });
+
+    return toView(updated, this.autoPayouts.enabled());
   }
 
   /**
@@ -555,6 +651,9 @@ export class VendorsService {
     meta: RequestMeta,
   ): Promise<OfferingView> {
     const vendor = await this.requireVendor(vendorId);
+    if (dto.approved && vendor.onboarding_status !== 'approved') {
+      throw new BadRequestException(NOT_APPROVED_YET);
+    }
     const gift = await this.gifts.findById(giftTemplateId); // 404s if unknown
 
     // Catches the classic naira-vs-kobo typo (and any price that would
@@ -650,6 +749,9 @@ export class VendorsService {
     meta: RequestMeta,
   ): Promise<OfferingView> {
     const vendor = await this.requireVendor(vendorId);
+    if (vendor.onboarding_status !== 'approved') {
+      throw new BadRequestException(NOT_APPROVED_YET);
+    }
     const existing = await this.repository.findOffering(
       vendorId,
       giftTemplateId,

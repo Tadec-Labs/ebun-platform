@@ -9,6 +9,7 @@ import type { StaffContext } from '../auth/staff.guard';
 import { GiftsService } from '../gifts/gifts.service';
 import {
   CreateVendorDto,
+  OnboardingDecisionDto,
   UpdateVendorDto,
   UpsertOfferingDto,
 } from './dto/vendor.dto';
@@ -55,6 +56,10 @@ function makeVendor(overrides: Partial<VendorRow> = {}): VendorRow {
     notes: null,
     pickup_address: null,
     pickup_hours: null,
+    onboarding_status: 'approved',
+    self_signed_up_at: null,
+    onboarding_decided_at: null,
+    onboarding_note: null,
     created_at: '2026-10-05T00:00:00.000Z',
     updated_at: '2026-10-05T00:00:00.000Z',
     ...overrides,
@@ -77,6 +82,7 @@ describe('VendorsService', () => {
       countOfferingsByVendor: jest.fn(),
       countAwaitingApprovalByVendor: jest.fn().mockResolvedValue({}),
       findByPortalToken: jest.fn(),
+      findByWhatsappNumber: jest.fn(),
       findOffering: jest.fn(),
       rotatePortalToken: jest.fn(),
       findById: jest.fn(),
@@ -757,6 +763,126 @@ describe('VendorsService', () => {
 
       const [point] = await sut.collectionPointsForGift('template-1');
       expect(point.hours).toBeNull();
+    });
+  });
+
+  describe('decideOnboarding (partners who signed up on their own)', () => {
+    const pending = (overrides: Partial<VendorRow> = {}) =>
+      makeVendor({
+        onboarding_status: 'pending',
+        self_signed_up_at: '2026-12-11T08:00:00.000Z',
+        pickup_address: '12 Oba Adesida Rd, Akure',
+        bank_code: '058',
+        ...overrides,
+      });
+    const approve = withFields(OnboardingDecisionDto, { decision: 'approve' });
+    const decline = withFields(OnboardingDecisionDto, {
+      decision: 'decline',
+      note: 'Could not find the shop',
+    });
+
+    it('approves a ready partner: verified, active, audited', async () => {
+      repository.findById.mockResolvedValue(pending());
+      repository.update.mockImplementation(
+        (_id: string, values: Record<string, unknown>) =>
+          Promise.resolve(pending(values as Partial<VendorRow>)),
+      );
+
+      const view = await sut.decideOnboarding('vendor-1', approve, STAFF, META);
+
+      expect(repository.update).toHaveBeenCalledWith(
+        'vendor-1',
+        expect.objectContaining({
+          onboarding_status: 'approved',
+          verified: true,
+          active: true,
+          onboarding_note: null,
+        }),
+      );
+      expect(view.onboardingStatus).toBe('approved');
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventType: 'vendor.onboarding_approved',
+          previousState: 'pending',
+          newState: 'approved',
+        }),
+      );
+    });
+
+    it('refuses to approve a partner with no bank details or address', async () => {
+      repository.findById.mockResolvedValue(
+        pending({
+          account_number: null,
+          bank_code: null,
+          pickup_address: null,
+        }),
+      );
+
+      await expect(
+        sut.decideOnboarding('vendor-1', approve, STAFF, META),
+      ).rejects.toThrow(/pickup address and bank details/);
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('declines a partner and switches them off, keeping the note', async () => {
+      repository.findById.mockResolvedValue(pending());
+      repository.update.mockImplementation(
+        (_id: string, values: Record<string, unknown>) =>
+          Promise.resolve(pending(values as Partial<VendorRow>)),
+      );
+
+      await sut.decideOnboarding('vendor-1', decline, STAFF, META);
+
+      expect(repository.update).toHaveBeenCalledWith(
+        'vendor-1',
+        expect.objectContaining({
+          onboarding_status: 'declined',
+          active: false,
+          verified: false,
+          onboarding_note: 'Could not find the shop',
+        }),
+      );
+    });
+
+    it('will not "decline" a partner that ops set up', async () => {
+      repository.findById.mockResolvedValue(makeVendor());
+      await expect(
+        sut.decideOnboarding('vendor-1', decline, STAFF, META),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('refuses to approve the same partner twice', async () => {
+      repository.findById.mockResolvedValue(
+        pending({ onboarding_status: 'approved' }),
+      );
+      await expect(
+        sut.decideOnboarding('vendor-1', approve, STAFF, META),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('will not approve an item from a partner still waiting for review', async () => {
+      repository.findById.mockResolvedValue(pending());
+      await expect(
+        sut.approveOffering('vendor-1', 'gift-1', true, STAFF, META),
+      ).rejects.toThrow(/Approve the partner first/);
+      expect(repository.approveOffering).not.toHaveBeenCalled();
+    });
+
+    it('will not set an approved item on a pending partner from ops either', async () => {
+      repository.findById.mockResolvedValue(pending());
+      await expect(
+        sut.upsertOffering(
+          'vendor-1',
+          'gift-1',
+          withFields(UpsertOfferingDto, {
+            vendorPrice: 100_000,
+            approved: true,
+          }),
+          STAFF,
+          META,
+        ),
+      ).rejects.toThrow(/Approve the partner first/);
+      expect(repository.upsertOffering).not.toHaveBeenCalled();
     });
   });
 });

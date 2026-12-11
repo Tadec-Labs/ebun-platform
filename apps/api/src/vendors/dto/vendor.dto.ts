@@ -4,6 +4,7 @@ import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  Equals,
   IsArray,
   IsBoolean,
   IsEmail,
@@ -30,6 +31,10 @@ const NUBAN_PATTERN = /^\d{10}$/;
 const BANK_CODE_PATTERN = /^[0-9A-Za-z]{3,10}$/;
 
 export const VENDOR_CATEGORIES = GIFT_CATEGORIES;
+/** What a business can sign itself up as. 'utility' is the airtime and data path, never a shop. */
+export const SELF_SIGNUP_CATEGORIES = GIFT_CATEGORIES.filter(
+  (c) => c !== 'utility',
+);
 export type VendorCategory = (typeof VENDOR_CATEGORIES)[number];
 
 const trim = ({ value }: { value: unknown }): unknown =>
@@ -597,4 +602,81 @@ export class RecordPayoutDto {
   @IsString()
   @MaxLength(500)
   notes?: string;
+}
+
+/** Ops' answer to a partner who signed up on their own. */
+export class OnboardingDecisionDto {
+  @IsIn(['approve', 'decline'])
+  decision!: 'approve' | 'decline';
+
+  /** Why they were declined. Ops-only; never shown to the partner. */
+  @Transform(blankToUndefined)
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+/**
+ * A business signing itself up as a partner at /partners/join.
+ *
+ * Deliberately short: who they are, where recipients go, and how to
+ * reach them. Items, photos and bank details are added afterwards on
+ * their own partner link, which is where they can be edited anyway.
+ */
+export class PartnerSignupDto {
+  @Transform(trim)
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  businessName!: string;
+
+  @Transform(trim)
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  ownerName!: string;
+
+  @Transform(nigerianPhoneOrNull)
+  @Matches(PHONE_PATTERN, {
+    message: 'Enter a WhatsApp number like 08031234567.',
+  })
+  whatsappNumber!: string;
+
+  @Transform(blankToUndefined)
+  @IsOptional()
+  @IsEmail({}, { message: 'Enter a valid email address, or leave it empty.' })
+  @MaxLength(254)
+  email?: string;
+
+  @IsIn(SELF_SIGNUP_CATEGORIES, { message: 'Choose what you sell.' })
+  category!: VendorCategory;
+
+  @Transform(trim)
+  @IsString()
+  @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/, {
+    message: 'Choose a city from the list.',
+  })
+  citySlug!: string;
+
+  @Transform(trim)
+  @IsString()
+  @MinLength(5, { message: 'Enter the address recipients will come to.' })
+  @MaxLength(300)
+  pickupAddress!: string;
+
+  @Transform(blankToUndefined)
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  pickupHours?: string;
+
+  @Equals(true, { message: 'Please agree to the partner terms.' })
+  agreeToTerms!: boolean;
+
+  /** Honeypot: people never see this field, bots fill it in. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  website?: string;
 }

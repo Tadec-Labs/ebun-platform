@@ -77,7 +77,10 @@ export class VendorPortalController {
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   me(@Req() request: VendorRequest) {
     const vendor = vendorOf(request);
-    return { businessName: vendor.businessName };
+    return {
+      businessName: vendor.businessName,
+      onboardingStatus: vendor.onboardingStatus,
+    };
   }
 
   @Get('redemptions/:code')

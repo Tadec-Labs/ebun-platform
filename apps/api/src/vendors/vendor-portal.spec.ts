@@ -228,7 +228,22 @@ describe('vendor portal over HTTP', () => {
         .set('Authorization', `Bearer ${TOKEN}`)
         .expect(200);
 
-      expect(response.body).toEqual({ businessName: 'Mama Cass Kitchen' });
+      expect(response.body).toEqual({
+        businessName: 'Mama Cass Kitchen',
+        onboardingStatus: 'approved',
+      });
+    });
+
+    it('tells a partner who signed up on their own that they are waiting for review', async () => {
+      asVendor({ onboarding_status: 'pending' });
+      const response = await request(app.getHttpServer())
+        .get('/vendor/me')
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(200);
+
+      expect(
+        (response.body as { onboardingStatus: unknown }).onboardingStatus,
+      ).toBe('pending');
     });
 
     it('leaks nothing else about the vendor', async () => {

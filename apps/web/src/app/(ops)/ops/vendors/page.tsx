@@ -25,19 +25,22 @@ export default async function PartnersPage() {
   const owedBy = new Map(payouts.map((p) => [p.vendorId, p.owed]));
   const needsUs = (v: VendorSummary) =>
     v.awaitingApprovalCount > 0 || v.priceRequestCount > 0 || (owedBy.get(v.id) ?? 0) > 0;
+  const waiting = (v: VendorSummary) => v.onboardingStatus === "pending";
   const sorted = [...vendors].sort(
     (a, b) =>
+      Number(waiting(b)) - Number(waiting(a)) ||
       Number(b.active) - Number(a.active) ||
       Number(needsUs(b)) - Number(needsUs(a)) ||
       a.businessName.localeCompare(b.businessName),
   );
-  const active = vendors.filter((v) => v.active).length;
+  const active = vendors.filter((v) => v.active && !waiting(v)).length;
+  const toReview = vendors.filter(waiting).length;
 
   return (
     <>
       <PageHeader
         title="Partners"
-        description={`${active} active · ${vendors.length} total`}
+        description={`${active} active · ${vendors.length} total${toReview > 0 ? ` · ${toReview} waiting for review` : ""}`}
         actions={<ButtonLink href="/ops/vendors/new">Add partner</ButtonLink>}
       />
 
@@ -107,8 +110,17 @@ export default async function PartnersPage() {
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="flex flex-wrap gap-1.5">
-                          <Pill tone={vendor.active ? "green" : "grey"}>{vendor.active ? "Active" : "Paused"}</Pill>
-                          {!vendor.verified && <Pill tone="amber">Unverified</Pill>}
+                          {waiting(vendor) ? (
+                            <Pill tone="amber">Waiting for review</Pill>
+                          ) : vendor.onboardingStatus === "declined" ? (
+                            <Pill tone="grey">Declined</Pill>
+                          ) : (
+                            <>
+                              <Pill tone={vendor.active ? "green" : "grey"}>{vendor.active ? "Active" : "Paused"}</Pill>
+                              {!vendor.verified && <Pill tone="amber">Unverified</Pill>}
+                            </>
+                          )}
+                          {vendor.selfSignedUp && <Pill tone="grey">Signed up online</Pill>}
                         </div>
                       </td>
                     </tr>
