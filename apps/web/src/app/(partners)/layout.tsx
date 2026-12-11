@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
-import { BrandLogo } from "@/components/brand-logo";
+import { figtree, jakarta, yellowtail } from "./fonts";
 
 export const metadata: Metadata = {
   title: "Become a SendEbun partner",
@@ -9,32 +8,20 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#fafaf9",
+  themeColor: "#FCFAF4",
 };
 
 /**
- * The partner front door. Light and plain like the company pages: a shop
- * owner fills this in on their phone between customers, so it reads fast
- * and asks for little.
+ * The partner front door, in the landing page's look: cream, deep green,
+ * one accent. Quiet on purpose. A shop owner fills this in on their phone
+ * between customers, so each screen has one headline and one action.
  */
 export default function PartnersLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="min-h-dvh bg-stone-50 text-sm text-zinc-900">
-      {/* Dark bar: the logo is drawn for dark surfaces. */}
-      <header className="bg-zinc-950">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-5 py-3">
-          <BrandLogo size="sm" href="/" />
-          <nav aria-label="SendEbun" className="flex items-center gap-4 text-xs">
-            <Link href="/vendor" className="text-zinc-200 underline-offset-4 hover:underline">
-              Partner sign-in
-            </Link>
-            <Link href="/send" className="text-zinc-200 underline-offset-4 hover:underline">
-              Send a gift
-            </Link>
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-4xl px-5 py-8">{children}</main>
+    <div
+      className={`${jakarta.variable} ${yellowtail.variable} ${figtree.variable} min-h-dvh bg-[#FCFAF4] text-[#03432A] antialiased [font-family:var(--font-figtree),system-ui,sans-serif]`}
+    >
+      <main className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-6 pt-5 pb-6">{children}</main>
     </div>
   );
 }

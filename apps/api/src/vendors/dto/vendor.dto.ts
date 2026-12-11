@@ -74,6 +74,11 @@ const nigerianPhoneOrNull = ({ value }: { value: unknown }): unknown => {
   if (compact === '') return null;
   if (/^0\d{10}$/.test(compact)) return `+234${compact.slice(1)}`;
   if (/^234\d{10}$/.test(compact)) return `+${compact}`;
+  // Typed without the leading 0 ("803 123 4567"), or with it after the
+  // country code ("+234 0803…"): both are common and both mean the same.
+  if (/^[789][01]\d{8}$/.test(compact)) return `+234${compact}`;
+  if (/^\+?2340\d{10}$/.test(compact))
+    return `+234${compact.replace(/^\+?2340/, '')}`;
   return compact;
 };
 
@@ -620,9 +625,9 @@ export class OnboardingDecisionDto {
 /**
  * A business signing itself up as a partner at /partners/join.
  *
- * Deliberately short: who they are, where recipients go, and how to
- * reach them. Items, photos and bank details are added afterwards on
- * their own partner link, which is where they can be edited anyway.
+ * Deliberately short: their first gift, who they are and how to reach
+ * them. Address, bank details and more gifts are added afterwards on
+ * their own partner page, and ops approves only once those are in.
  */
 export class PartnerSignupDto {
   @Transform(trim)
@@ -652,18 +657,22 @@ export class PartnerSignupDto {
   @IsIn(SELF_SIGNUP_CATEGORIES, { message: 'Choose what you sell.' })
   category!: VendorCategory;
 
-  @Transform(trim)
+  /** Optional: with one live city, the shop is placed there. */
+  @Transform(blankToUndefined)
+  @IsOptional()
   @IsString()
   @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/, {
     message: 'Choose a city from the list.',
   })
-  citySlug!: string;
+  citySlug?: string;
 
-  @Transform(trim)
+  /** Optional at signup: added on the partner page, and needed before approval. */
+  @Transform(blankToUndefined)
+  @IsOptional()
   @IsString()
   @MinLength(5, { message: 'Enter the address recipients will come to.' })
   @MaxLength(300)
-  pickupAddress!: string;
+  pickupAddress?: string;
 
   @Transform(blankToUndefined)
   @IsOptional()
@@ -671,6 +680,28 @@ export class PartnerSignupDto {
   @MaxLength(120)
   pickupHours?: string;
 
+  /**
+   * Their first gift, from the first screen of the sign-up. Both or
+   * neither: the service refuses one without the other. Price in kobo.
+   */
+  @Transform(blankToUndefined)
+  @IsOptional()
+  @IsString()
+  @MinLength(2, { message: 'Give your gift a name.' })
+  @MaxLength(80)
+  giftName?: string;
+
+  @Transform(numericText)
+  @IsOptional()
+  @IsInt({ message: 'Enter your price in naira.' })
+  @Min(10_000, { message: 'Enter your price in naira.' })
+  @Max(50_000_000)
+  giftPrice?: number;
+
+  /** Multipart sends text: "true" counts as agreeing. */
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value,
+  )
   @Equals(true, { message: 'Please agree to the partner terms.' })
   agreeToTerms!: boolean;
 

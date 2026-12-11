@@ -9,9 +9,9 @@ import { LEGAL } from "@/lib/legal";
 export const LANDING_URL = `https://${LEGAL.website.replace(/^https?:\/\//, "")}`;
 
 /**
- * "Run a shop, restaurant or spa?" — a WhatsApp chat with SendEbun, the
- * first message already written. Partners are signed one by one and get
- * their private link from that chat, so a conversation beats a form.
+ * "Become a partner" as a WhatsApp chat with SendEbun, the first message
+ * already written. The fallback while online sign-up (/partners/join,
+ * PARTNER_SELF_SERVE) is off, and its "rather talk first?" link.
  */
 export function becomePartnerUrl(): string {
   const digits = LEGAL.phone.replace(/\D/g, "");
@@ -20,7 +20,7 @@ export function becomePartnerUrl(): string {
     "",
     "Business name: ",
     "Area / address: ",
-    "What we offer (food, pampering, experiences…): ",
+    "What we offer (experiences, pampering, gift packages…): ",
   ].join("\n");
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }

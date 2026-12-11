@@ -6,7 +6,16 @@ import { becomePartnerUrl, helpUrl } from "@/lib/site-links";
  * for, one line each. Below the gifts, never above them — someone here
  * to send a gift should see gifts first and never have to read past this.
  */
-export function OtherWays({ companiesOpen, eventsOpen = false }: { companiesOpen: boolean; eventsOpen?: boolean }) {
+export function OtherWays({
+  companiesOpen,
+  eventsOpen = false,
+  partnersOpen = false,
+}: {
+  companiesOpen: boolean;
+  eventsOpen?: boolean;
+  /** PARTNER_SELF_SERVE: the online sign-up instead of a WhatsApp chat. */
+  partnersOpen?: boolean;
+}) {
   const row = "flex items-center justify-between gap-3 border-t py-3.5 text-sm";
   const arrow = (
     <span aria-hidden="true" style={{ color: "var(--gold-light)" }}>
@@ -41,14 +50,13 @@ export function OtherWays({ companiesOpen, eventsOpen = false }: { companiesOpen
         </Link>
       )}
       <a
-        href={becomePartnerUrl()}
-        target="_blank"
-        rel="noopener noreferrer"
+        href={partnersOpen ? "/partners/join" : becomePartnerUrl()}
+        {...(partnersOpen ? {} : { target: "_blank", rel: "noopener noreferrer" })}
         className={row}
         style={{ borderColor: "var(--border)", color: "var(--cream)" }}
       >
         <span>
-          Run a restaurant, bakery, spa or cinema?
+          Offer experiences, pampering or gift packages?
           <span className="block text-xs" style={{ color: "var(--cream-dim)" }}>
             Become a SendEbun partner — free to join
           </span>

@@ -1,10 +1,12 @@
-import { ConflictException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { EmailSenderService } from '../alerts/email-sender.service';
 import type { AuditService } from '../audit/audit.service';
 import type { CitiesService } from '../cities/cities.service';
 import { PartnerSignupDto } from './dto/vendor.dto';
 import { PartnerSignupService } from './partner-signup.service';
+import type { VendorPortalService } from './vendor-portal.service';
 import type { VendorRow, VendorsRepository } from './vendors.repository';
 
 const META = { ipAddress: '1.2.3.4', userAgent: 'jest' };
@@ -29,6 +31,7 @@ describe('PartnerSignupService', () => {
   let email: { send: jest.Mock };
   let audit: { record: jest.Mock };
   let config: Record<string, string>;
+  let portal: { requestItem: jest.Mock };
   let sut: PartnerSignupService;
 
   beforeEach(() => {
@@ -49,6 +52,7 @@ describe('PartnerSignupService', () => {
       WEB_APP_BASE_URL: 'https://app.ebun.com.ng/',
       OPS_ALERT_EMAIL: 'ops@ebun.example',
     };
+    portal = { requestItem: jest.fn().mockResolvedValue({}) };
     sut = new PartnerSignupService(
       repository as unknown as VendorsRepository,
       {
@@ -57,6 +61,7 @@ describe('PartnerSignupService', () => {
       email as unknown as EmailSenderService,
       audit as unknown as AuditService,
       { get: (key: string) => config[key] } as unknown as ConfigService,
+      portal as unknown as VendorPortalService,
     );
   });
 
@@ -81,7 +86,11 @@ describe('PartnerSignupService', () => {
         self_signed_up_at: expect.any(String) as unknown,
       }),
     );
-    expect(answer).toEqual({ received: true, portalToken: TOKEN });
+    expect(answer).toEqual({
+      received: true,
+      portalToken: TOKEN,
+      giftAdded: false,
+    });
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({
         eventType: 'vendor.self_signed_up',
@@ -131,6 +140,7 @@ describe('PartnerSignupService', () => {
     await expect(sut.signup(dto(), META)).resolves.toEqual({
       received: true,
       portalToken: TOKEN,
+      giftAdded: false,
     });
   });
 
@@ -148,8 +158,74 @@ describe('PartnerSignupService', () => {
       dto({ website: 'https://spam.example' }),
       META,
     );
-    expect(answer).toEqual({ received: true, portalToken: null });
+    expect(answer).toEqual({
+      received: true,
+      portalToken: null,
+      giftAdded: false,
+    });
     expect(repository.create).not.toHaveBeenCalled();
     expect(email.send).not.toHaveBeenCalled();
+  });
+
+  describe('first gift', () => {
+    const withGift = () =>
+      dto({
+        giftName: 'Spa afternoon',
+        giftPrice: 2_500_000,
+        pickupAddress: undefined,
+        citySlug: undefined,
+      });
+
+    it('saves it as an item waiting for ops, with the photo', async () => {
+      const photo = { size: 10 } as never;
+      const answer = await sut.signup(withGift(), META, photo);
+
+      expect(portal.requestItem).toHaveBeenCalledWith(
+        {
+          vendorId: 'vendor-9',
+          businessName: 'TM Spa',
+          onboardingStatus: 'pending',
+        },
+        { name: 'Spa afternoon', inStorePrice: 2_500_000 },
+        META,
+        photo,
+      );
+      expect(answer.giftAdded).toBe(true);
+    });
+
+    it('signs them up without an address or city', async () => {
+      await sut.signup(withGift(), META);
+      const [[values]] = repository.create.mock.calls as [
+        [Record<string, unknown>],
+      ];
+      expect(values.pickup_address).toBeNull();
+    });
+
+    it('keeps the account when the gift fails, and says so', async () => {
+      portal.requestItem.mockRejectedValue(new Error('photo too big'));
+      const answer = await sut.signup(withGift(), META);
+
+      expect(answer).toMatchObject({ portalToken: TOKEN, giftAdded: false });
+    });
+
+    it('refuses a gift name without a price', async () => {
+      await expect(
+        sut.signup(dto({ giftName: 'Spa afternoon' }), META),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('PartnerSignupDto WhatsApp number', () => {
+  it.each([
+    ['0803 412 7781', '+2348034127781'],
+    ['803 412 7781', '+2348034127781'],
+    ['+234 0803 412 7781', '+2348034127781'],
+    ['2348034127781', '+2348034127781'],
+    ['+44 7700 900123', '+447700900123'],
+  ])('reads %s as %s', (typed, stored) => {
+    const dto = plainToInstance(PartnerSignupDto, { whatsappNumber: typed });
+    expect(dto.whatsappNumber).toBe(stored);
   });
 });
