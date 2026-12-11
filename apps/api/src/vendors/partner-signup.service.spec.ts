@@ -169,7 +169,7 @@ describe('PartnerSignupService', () => {
   describe('first gift', () => {
     const withGift = () =>
       dto({
-        giftName: 'Birthday cake',
+        giftName: 'Spa afternoon',
         giftPrice: 2_500_000,
         pickupAddress: undefined,
         citySlug: undefined,
@@ -185,7 +185,7 @@ describe('PartnerSignupService', () => {
           businessName: 'TM Spa',
           onboardingStatus: 'pending',
         },
-        { name: 'Birthday cake', inStorePrice: 2_500_000 },
+        { name: 'Spa afternoon', inStorePrice: 2_500_000 },
         META,
         photo,
       );
@@ -209,7 +209,7 @@ describe('PartnerSignupService', () => {
 
     it('refuses a gift name without a price', async () => {
       await expect(
-        sut.signup(dto({ giftName: 'Birthday cake' }), META),
+        sut.signup(dto({ giftName: 'Spa afternoon' }), META),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(repository.create).not.toHaveBeenCalled();
     });

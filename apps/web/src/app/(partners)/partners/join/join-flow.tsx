@@ -18,12 +18,12 @@ const primary = `${display} flex h-14 w-full items-center justify-center gap-2 r
 
 /** What a business can sell, as the sign-up offers it. Ids are the API's categories. */
 const CATEGORIES = [
-  { id: "treats", label: "Cakes & treats", gift: "Birthday cake", art: "/partners/st-cake.webp", tint: "#FBD9E1" },
-  { id: "dine", label: "Meals", gift: "Dinner for two", art: "/partners/st-topgift.webp", tint: "#FFE3C9" },
-  { id: "pamper", label: "Spa & salon", gift: "One-hour massage", art: "/partners/st-spa.webp", tint: "#E4DBFB" },
-  { id: "hampers", label: "Hampers", gift: "Care hamper", art: "/partners/cut-basket.webp", tint: "#F3E8D6" },
-  { id: "flowers", label: "Flowers", gift: "Flower bouquet", art: "/partners/st-ribbon.webp", tint: "#DDF3E2" },
-  { id: "experiences", label: "Experiences", gift: "Movie night for two", art: "/partners/st-iso.webp", tint: "#D9EAFB" },
+  { id: "experiences", label: "Experiences", gift: "Paint and sip for two", art: "/partners/st-iso.webp", tint: "#D9EAFB" },
+  { id: "pamper", label: "Pampering", gift: "Spa afternoon", art: "/partners/st-spa.webp", tint: "#E4DBFB" },
+  { id: "hampers", label: "Gift packages", gift: "Self-care package", art: "/partners/cut-basket.webp", tint: "#F3E8D6" },
+  { id: "flowers", label: "Flowers & keepsakes", gift: "Bouquet and card", art: "/partners/st-ribbon.webp", tint: "#DDF3E2" },
+  { id: "treats", label: "Treats", gift: "Celebration treat box", art: "/partners/st-cake.webp", tint: "#FBD9E1" },
+  { id: "dine", label: "Dining", gift: "Dinner for two", art: "/partners/st-topgift.webp", tint: "#FFE3C9" },
 ] as const;
 type CategoryId = (typeof CATEGORIES)[number]["id"];
 
@@ -38,7 +38,7 @@ const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 
 export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl: string }) {
   const [step, setStep] = useState<1 | 2>(1);
-  const [category, setCategory] = useState<CategoryId>("treats");
+  const [category, setCategory] = useState<CategoryId>("experiences");
   const [names, setNames] = useState<Partial<Record<CategoryId, string>>>({});
   const [price, setPrice] = useState(0);
   const [photo, setPhoto] = useState<Blob | null>(null);
@@ -242,7 +242,7 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
               </span>
               <input
                 inputMode="numeric"
-                placeholder="25,000"
+                placeholder="20,000"
                 value={price ? price.toLocaleString("en-NG") : ""}
                 onChange={(e) => {
                   const n = parseInt(e.target.value.replace(/\D/g, ""), 10);

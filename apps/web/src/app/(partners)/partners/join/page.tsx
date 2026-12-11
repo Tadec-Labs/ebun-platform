@@ -6,9 +6,9 @@ import { becomePartnerUrl } from "@/lib/site-links";
 import { JoinFlow } from "./join-flow";
 
 export const metadata: Metadata = {
-  title: "Become a SendEbun partner: sell your gifts to people sending love",
+  title: "Become a SendEbun partner: offer your experiences and packages as gifts",
   description:
-    "Restaurants, bakeries, spas, florists and gift shops: sign up in two minutes. Sell at your normal price and get paid to your bank after each gift.",
+    "Experiences, pampering, gift packages, flowers and keepsakes: list what you offer as a gift in two minutes. Sell at your normal price and get paid to your bank after each gift.",
   robots: { index: true, follow: true },
 };
 
