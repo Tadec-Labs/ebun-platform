@@ -108,6 +108,11 @@ class EnvironmentVariables {
   @IsString()
   CORPORATE_SELF_SERVE?: string;
 
+  /** "true" opens /partners/join: businesses sign themselves up as partners, then wait for ops approval. */
+  @IsOptional()
+  @IsString()
+  PARTNER_SELF_SERVE?: string;
+
   /** "true" sells doorstep (delivered) gifts. Unset = SendEbun is voucher-only: they're hidden and refused; deliveries already paid for still finish. */
   @IsOptional()
   @IsIn(['true', 'false'])

@@ -682,3 +682,29 @@ export async function refundOrderAction(input: {
     return asFailure(error);
   }
 }
+
+/**
+ * Approves or declines a partner who signed up on their own. Approving
+ * lets their items be approved for sale; declining switches them off.
+ */
+export async function decideOnboardingAction(
+  vendorId: string,
+  decision: "approve" | "decline",
+  note?: string,
+): Promise<ActionResult> {
+  try {
+    await opsFetch<Vendor>(`/ops/vendors/${vendorId}/onboarding`, {
+      method: "POST",
+      body: { decision, note: note?.trim() || undefined },
+    });
+  } catch (error) {
+    return asFailure(error);
+  }
+  revalidatePath(`/ops/vendors/${vendorId}`);
+  revalidatePath("/ops/vendors");
+  revalidatePath("/ops");
+  return {
+    ok: true,
+    message: decision === "approve" ? "Partner approved. Now approve their items." : "Partner declined and switched off.",
+  };
+}

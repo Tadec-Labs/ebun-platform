@@ -7,6 +7,7 @@ import { EarningsPanel } from "./earnings-panel";
 import { getCities } from "@/lib/cities/cities";
 import { VendorForm } from "../vendor-form";
 import { OfferingsPanel } from "./offerings-panel";
+import { OnboardingPanel } from "./onboarding-panel";
 import { PortalLink } from "./portal-link";
 
 export default async function VendorDetailPage({ params, searchParams }: PageProps<"/ops/vendors/[id]">) {
@@ -49,7 +50,13 @@ export default async function VendorDetailPage({ params, searchParams }: PagePro
         title={vendor.businessName}
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Pill tone={vendor.active ? "green" : "grey"}>{vendor.active ? "Active" : "Paused"}</Pill>
+            {vendor.onboardingStatus === "pending" ? (
+              <Pill tone="amber">Waiting for review</Pill>
+            ) : vendor.onboardingStatus === "declined" ? (
+              <Pill tone="grey">Declined</Pill>
+            ) : (
+              <Pill tone={vendor.active ? "green" : "grey"}>{vendor.active ? "Active" : "Paused"}</Pill>
+            )}
             <span>
               WhatsApp{" "}
               <a href={`tel:${vendor.whatsappNumber}`} className="font-medium text-zinc-900 hover:underline">
@@ -79,6 +86,18 @@ export default async function VendorDetailPage({ params, searchParams }: PagePro
       )}
 
       <div className="flex flex-col gap-6 [&>*]:rounded-xl [&>*]:border [&>*]:border-zinc-200 [&>*]:bg-white [&>*]:p-5 [&>*]:shadow-sm">
+        {(vendor.onboardingStatus === "pending" || vendor.onboardingStatus === "declined") && (
+          <OnboardingPanel
+            vendorId={vendor.id}
+            businessName={vendor.businessName}
+            ownerName={vendor.ownerName}
+            whatsappNumber={vendor.whatsappNumber}
+            status={vendor.onboardingStatus}
+            missing={vendor.onboardingMissing ?? []}
+            signedUpAt={vendor.selfSignedUpAt ?? null}
+            note={vendor.onboardingNote ?? null}
+          />
+        )}
         <EarningsPanel vendor={vendor} earnings={earnings} />
         <OfferingsPanel
           vendorId={vendor.id}

@@ -36,9 +36,17 @@ export interface VendorRow {
   city_slug?: string | null;
   portal_token: string;
   portal_token_rotated_at: string | null;
+  /** 'pending' = signed up on their own, waiting for SendEbun to check them. */
+  onboarding_status: OnboardingStatus;
+  /** Set when the partner signed themselves up. Null = created by ops. */
+  self_signed_up_at: string | null;
+  onboarding_decided_at: string | null;
+  onboarding_note: string | null;
   created_at: string;
   updated_at: string;
 }
+
+export type OnboardingStatus = 'pending' | 'approved' | 'declined';
 
 /** The list view never selects bank details — they only travel on the single-vendor read. */
 export type VendorSummaryRow = Pick<
@@ -54,6 +62,8 @@ export type VendorSummaryRow = Pick<
   | 'verified'
   | 'total_orders'
   | 'commission_rate'
+  | 'onboarding_status'
+  | 'self_signed_up_at'
   | 'created_at'
 >;
 
@@ -63,6 +73,7 @@ export interface VendorPortalRow {
   business_name: string;
   category: VendorRow['category'];
   active: boolean;
+  onboarding_status: OnboardingStatus;
 }
 
 export interface OfferingRow {
@@ -117,7 +128,7 @@ export interface CollectionPointRow {
 }
 
 const SUMMARY_COLUMNS =
-  'id, business_name, owner_name, whatsapp_number, category, service_areas, delivery_zones, active, verified, total_orders, commission_rate, created_at';
+  'id, business_name, owner_name, whatsapp_number, category, service_areas, delivery_zones, active, verified, total_orders, commission_rate, onboarding_status, self_signed_up_at, created_at';
 
 const OFFERING_COLUMNS =
   'vendor_id, gift_template_id, vendor_price, available_zones, available, approved, proposed_price, price_proposed_at, gift_templates(name, base_price, available, image_url)';
@@ -245,6 +256,23 @@ export class VendorsRepository {
     return response.data;
   }
 
+  /** Any partner already using this WhatsApp number, whatever their status. */
+  async findByWhatsappNumber(
+    whatsappNumber: string,
+  ): Promise<Pick<VendorRow, 'id' | 'onboarding_status'> | null> {
+    const response = (await this.supabase
+      .from('vendors')
+      .select('id, onboarding_status')
+      .eq('whatsapp_number', whatsappNumber)
+      .limit(1)
+      .maybeSingle()) as {
+      data: Pick<VendorRow, 'id' | 'onboarding_status'> | null;
+      error: PostgrestError | null;
+    };
+    if (response.error) throw response.error;
+    return response.data ?? null;
+  }
+
   /** Null if the row vanished between the caller's read and this write. */
   async update(
     id: string,
@@ -328,7 +356,7 @@ export class VendorsRepository {
   async findByPortalToken(token: string): Promise<VendorPortalRow | null> {
     const response = (await this.supabase
       .from('vendors')
-      .select('id, business_name, category, active')
+      .select('id, business_name, category, active, onboarding_status')
       .eq('portal_token', token)
       .maybeSingle()) as {
       data: VendorPortalRow | null;

@@ -69,3 +69,14 @@ export function groupGiftingEnabled(): boolean {
 export function eventsEnabled(): boolean {
   return process.env.EVENTS === "true";
 }
+
+/**
+ * true  → /partners/join is open: a business signs itself up as a
+ *         partner, lands in its partner link to add items, photos and
+ *         bank details, and waits for ops to approve it. The API needs
+ *         PARTNER_SELF_SERVE=true as well.
+ * unset → partners are added by ops; /partners/join is a 404.
+ */
+export function partnerSelfServeEnabled(): boolean {
+  return process.env.PARTNER_SELF_SERVE === "true";
+}

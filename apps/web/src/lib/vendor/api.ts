@@ -13,6 +13,8 @@ export class VendorApiError extends Error {
 
 export interface VendorIdentity {
   businessName: string;
+  /** 'pending' = signed up online, waiting for SendEbun. Optional: older APIs don't send it. */
+  onboardingStatus?: "pending" | "approved" | "declined";
 }
 
 /** One of the vendor's own items, as their counter link shows it. Mirrors the API's PortalOfferingView. */

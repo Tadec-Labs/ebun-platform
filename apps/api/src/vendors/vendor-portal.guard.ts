@@ -10,6 +10,8 @@ import { VendorsRepository } from './vendors.repository';
 export interface VendorContext {
   vendorId: string;
   businessName: string;
+  /** 'pending' = signed up on their own, still waiting to be approved. */
+  onboardingStatus: 'pending' | 'approved' | 'declined';
 }
 
 export interface VendorRequest extends Request {
@@ -61,6 +63,7 @@ export class VendorPortalGuard implements CanActivate {
     request.vendor = {
       vendorId: vendor.id,
       businessName: vendor.business_name,
+      onboardingStatus: vendor.onboarding_status ?? 'approved',
     };
     return true;
   }

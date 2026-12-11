@@ -21,6 +21,7 @@ import {
   ApproveOfferingDto,
   ApprovePriceChangeDto,
   CreateVendorDto,
+  OnboardingDecisionDto,
   RecordPayoutDto,
   UpdateVendorDto,
   UpsertOfferingDto,
@@ -82,6 +83,21 @@ export class VendorsController {
     @Req() request: StaffRequest,
   ) {
     return this.vendors.update(id, dto, staffOf(request), metaOf(request));
+  }
+
+  /** Approve or decline a partner who signed up on their own. */
+  @Post(':id/onboarding')
+  decideOnboarding(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: OnboardingDecisionDto,
+    @Req() request: StaffRequest,
+  ) {
+    return this.vendors.decideOnboarding(
+      id,
+      dto,
+      staffOf(request),
+      metaOf(request),
+    );
   }
 
   /**
