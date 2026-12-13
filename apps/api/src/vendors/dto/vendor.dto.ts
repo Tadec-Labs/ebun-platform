@@ -629,17 +629,22 @@ export class OnboardingDecisionDto {
  * them. Address, bank details and more gifts are added afterwards on
  * their own partner page, and ops approves only once those are in.
  */
+// Messages a business owner reads: plain, one per problem.
+const BUSINESS_NAME = 'Add your business name.';
+const OWNER_NAME = 'Add your name.';
+const ADDRESS = 'Enter the address where customers collect.';
+
 export class PartnerSignupDto {
   @Transform(trim)
-  @IsString()
-  @MinLength(2)
-  @MaxLength(120)
+  @IsString({ message: BUSINESS_NAME })
+  @MinLength(2, { message: BUSINESS_NAME })
+  @MaxLength(120, { message: 'Shorten your business name a little.' })
   businessName!: string;
 
   @Transform(trim)
-  @IsString()
-  @MinLength(2)
-  @MaxLength(120)
+  @IsString({ message: OWNER_NAME })
+  @MinLength(2, { message: OWNER_NAME })
+  @MaxLength(120, { message: 'Shorten your name a little.' })
   ownerName!: string;
 
   @Transform(nigerianPhoneOrNull)
@@ -651,7 +656,9 @@ export class PartnerSignupDto {
   @Transform(blankToUndefined)
   @IsOptional()
   @IsEmail({}, { message: 'Enter a valid email address, or leave it empty.' })
-  @MaxLength(254)
+  @MaxLength(254, {
+    message: 'Enter a valid email address, or leave it empty.',
+  })
   email?: string;
 
   @IsIn(SELF_SIGNUP_CATEGORIES, { message: 'Choose what you sell.' })
@@ -660,7 +667,7 @@ export class PartnerSignupDto {
   /** Optional: with one live city, the shop is placed there. */
   @Transform(blankToUndefined)
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'Choose a city from the list.' })
   @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/, {
     message: 'Choose a city from the list.',
   })
@@ -669,15 +676,15 @@ export class PartnerSignupDto {
   /** Optional at signup: added on the partner page, and needed before approval. */
   @Transform(blankToUndefined)
   @IsOptional()
-  @IsString()
-  @MinLength(5, { message: 'Enter the address recipients will come to.' })
-  @MaxLength(300)
+  @IsString({ message: ADDRESS })
+  @MinLength(5, { message: ADDRESS })
+  @MaxLength(300, { message: 'Shorten the address a little.' })
   pickupAddress?: string;
 
   @Transform(blankToUndefined)
   @IsOptional()
-  @IsString()
-  @MaxLength(120)
+  @IsString({ message: 'Enter your opening hours, or leave them empty.' })
+  @MaxLength(120, { message: 'Shorten your opening hours a little.' })
   pickupHours?: string;
 
   /**
@@ -686,16 +693,16 @@ export class PartnerSignupDto {
    */
   @Transform(blankToUndefined)
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'Give your gift a name.' })
   @MinLength(2, { message: 'Give your gift a name.' })
-  @MaxLength(80)
+  @MaxLength(80, { message: 'Shorten the gift name a little.' })
   giftName?: string;
 
   @Transform(numericText)
   @IsOptional()
   @IsInt({ message: 'Enter your price in naira.' })
   @Min(10_000, { message: 'Enter your price in naira.' })
-  @Max(50_000_000)
+  @Max(50_000_000, { message: 'Enter a price up to ₦500,000.' })
   giftPrice?: number;
 
   /** Multipart sends text: "true" counts as agreeing. */
