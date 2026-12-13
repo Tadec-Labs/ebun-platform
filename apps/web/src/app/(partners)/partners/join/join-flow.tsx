@@ -12,7 +12,7 @@ import { shrinkPhoto } from "@/lib/images/shrink-photo";
 
 const display = "[font-family:var(--font-jakarta)] font-extrabold tracking-[-0.04em]";
 const input =
-  "h-[52px] w-full rounded-[14px] border-[1.5px] border-[#DCE5DE] bg-white px-[15px] text-[17px] font-semibold text-[#03432A] outline-none transition-colors placeholder:font-medium placeholder:text-[#9DB3A7] focus:border-[#03432A]";
+  "h-[52px] w-full rounded-[14px] border-[1.5px] border-[#DCE5DE] bg-white px-[15px] text-[17px] font-semibold text-[#03432A] outline-none transition-colors placeholder:font-medium placeholder:text-[#9DB3A7] focus:border-[#03432A] aria-invalid:border-[#B42318]";
 const label = "flex flex-col gap-[7px] text-[13px] font-semibold text-[#4D6E60]";
 const primary = `${display} flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#03432A] text-[17px] tracking-[-0.01em] text-white transition hover:bg-[#022E1D] disabled:opacity-50`;
 
@@ -50,6 +50,26 @@ function whatsappOrNull(raw: string): string | null {
   return null;
 }
 
+/** The boxes a business owner fills in. */
+type Field = "giftName" | "price" | "businessName" | "ownerName" | "whatsappNumber" | "citySlug";
+type Problems = Partial<Record<Field, string>>;
+
+/**
+ * Everything the business owner reads when something needs fixing or goes
+ * wrong. Written here, in plain words, never taken from the server's
+ * replies: those are for us, not for them.
+ */
+const SAY = {
+  giftName: "Give your gift a name.",
+  price: "Add your price. It must be at least ₦100.",
+  businessName: "Add your business name.",
+  ownerName: "Add your name.",
+  whatsappNumber: "Check your WhatsApp number. It should look like 0803 123 4567.",
+  citySlug: "Choose your city.",
+  photo: "We couldn't use that photo. Try another one, or skip it for now.",
+  offline: "We couldn't reach SendEbun. Check your internet connection and try again.",
+} as const;
+
 const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 
 export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl: string }) {
@@ -63,6 +83,7 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
   const [who, setWho] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<React.ReactNode>(null);
+  const [problems, setProblems] = useState<Problems>({});
   const top = useRef<HTMLDivElement>(null);
 
   const current = CATEGORIES.find((c) => c.id === category)!;
@@ -72,12 +93,37 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
     if (preview) URL.revokeObjectURL(preview);
   }, [preview]);
 
-  const giftReady = giftName.trim().length >= 2 && price >= 100;
+  /** Show what needs fixing under each box, and put the cursor in the first one. */
+  function flag(found: Problems): boolean {
+    setProblems(found);
+    const first = Object.keys(found)[0];
+    if (!first) return false;
+    requestAnimationFrame(() => document.getElementsByName(first)[0]?.focus());
+    return true;
+  }
+
+  /** Clears a box's note as soon as they start fixing it. */
+  function fixing(field: Field) {
+    if (!problems[field]) return;
+    setProblems((p) => {
+      const rest = { ...p };
+      delete rest[field];
+      return rest;
+    });
+  }
 
   function go(next: 1 | 2) {
     setError(null);
+    setProblems({});
     setStep(next);
     top.current?.scrollIntoView({ block: "start" });
+  }
+
+  function checkGift(): boolean {
+    const found: Problems = {};
+    if (giftName.trim().length < 2) found.giftName = SAY.giftName;
+    if (price < 100) found.price = SAY.price;
+    return !flag(found);
   }
 
   async function pickPhoto(event: React.ChangeEvent<HTMLInputElement>) {
@@ -89,37 +135,64 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
       // A phone original is several MB; the API takes 1 MB. Shrink first.
       setPhoto(await shrinkPhoto(file));
     } catch (err) {
-      setPhotoError(err instanceof Error ? err.message : "Couldn't use that photo. Try another.");
+      void err;
+      setPhotoError(SAY.photo);
     }
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError(null);
     const form = new FormData(event.currentTarget);
-    const whatsapp = whatsappOrNull(String(form.get("whatsappNumber") ?? ""));
-    if (!whatsapp) {
-      setError("Check your WhatsApp number. It should look like 0803 123 4567.");
-      return;
-    }
-    const body = new FormData();
-    body.set("whatsappNumber", whatsapp);
-    for (const key of ["businessName", "ownerName", "citySlug", "website"]) {
-      const value = String(form.get(key) ?? "").trim();
-      if (value) body.set(key, value);
-    }
-    body.set("category", category);
-    body.set("giftName", giftName.trim());
-    body.set("giftPrice", String(price * 100)); // kobo
-    // The terms are the line under the button they tap.
-    body.set("agreeToTerms", "true");
-    if (photo) body.set("photo", photo, photo.type === "image/webp" ? "gift.webp" : "gift.jpg");
+    const text = (key: string) => String(form.get(key) ?? "").trim();
+
+    // Check everything here first. Each try counts toward the hourly limit,
+    // so a missed box should never cost one.
+    const whatsapp = whatsappOrNull(text("whatsappNumber"));
+    const found: Problems = {};
+    if (text("businessName").length < 2) found.businessName = SAY.businessName;
+    if (text("ownerName").length < 2) found.ownerName = SAY.ownerName;
+    if (!whatsapp) found.whatsappNumber = SAY.whatsappNumber;
+    if (cities.length > 1 && !text("citySlug")) found.citySlug = SAY.citySlug;
+    if (flag(found)) return;
+
+    const fields: Record<string, string | number | boolean> = {
+      businessName: text("businessName"),
+      ownerName: text("ownerName"),
+      whatsappNumber: whatsapp!,
+      category,
+      giftName: giftName.trim(),
+      giftPrice: price * 100, // kobo
+      // The terms are the line under the button they tap.
+      agreeToTerms: true,
+    };
+    if (text("citySlug")) fields.citySlug = text("citySlug");
+    if (text("website")) fields.website = text("website");
+
+    // Straight from the browser, so the API's per-IP limit counts this
+    // business's address rather than Vercel's.
+    const send = (withPhoto: boolean) => {
+      if (!withPhoto) {
+        return fetch(`${API_BASE_URL}/partners/signup`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(fields),
+        });
+      }
+      const body = new FormData();
+      for (const [key, value] of Object.entries(fields)) body.set(key, String(value));
+      body.set("photo", photo!, photo!.type === "image/webp" ? "gift.webp" : "gift.jpg");
+      return fetch(`${API_BASE_URL}/partners/signup`, { method: "POST", body });
+    };
 
     setBusy(true);
-    setError(null);
     try {
-      // Straight from the browser, so the API's per-IP limit counts this
-      // business's address rather than Vercel's.
-      const res = await fetch(`${API_BASE_URL}/partners/signup`, { method: "POST", body });
+      let res = await send(Boolean(photo));
+      // A photo is a nice extra, never a reason to lose the sign-up: if the
+      // shop couldn't be opened with it, try once more without it. They can
+      // add it on their partner page.
+      if (photo && res.status === 400) res = await send(false);
+
       if (res.ok) {
         const answer = (await res.json().catch(() => ({}))) as { portalToken?: string | null };
         if (answer.portalToken) {
@@ -129,37 +202,41 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
           window.location.assign(`/vendor/${encodeURIComponent(answer.portalToken)}`);
           return; // keep busy: the page is leaving
         }
-        setError("Thanks. We'll be in touch on WhatsApp.");
-      } else if (res.status === 404) {
+        setError("Thanks! We'll be in touch on WhatsApp.");
+      } else if (res.status === 409) {
         setError(
           <>
-            Online sign-up isn&rsquo;t open yet.{" "}
-            <a href={fallbackUrl} target="_blank" rel="noopener noreferrer" className="font-bold underline">
-              Sign up with us on WhatsApp
-            </a>
-            .
+            This WhatsApp number already has a SendEbun partner account.{" "}
+            <WhatsAppLink href={fallbackUrl}>Message us on WhatsApp</WhatsAppLink> and we&rsquo;ll help you get back
+            in.
           </>,
         );
       } else if (res.status === 429) {
-        setError("That's a lot of tries from here. Please wait an hour, or message us on WhatsApp.");
-      } else {
-        const payload = (await res.json().catch(() => ({}))) as { message?: string | string[] };
-        const message = Array.isArray(payload.message) ? payload.message.join(" ") : payload.message;
         setError(
-          res.status === 409 ? (
-            <>
-              {message ?? "This number already has a SendEbun partner account."}{" "}
-              <a href={fallbackUrl} target="_blank" rel="noopener noreferrer" className="font-bold underline">
-                Message us
-              </a>
-            </>
-          ) : (
-            (message ?? "Something went wrong. Please try again.")
-          ),
+          <>
+            You&rsquo;ve tried a few times, so please wait a little before trying again. Or{" "}
+            <WhatsAppLink href={fallbackUrl}>message us on WhatsApp</WhatsAppLink> and we&rsquo;ll finish it with you.
+          </>,
+        );
+      } else if (res.status === 404) {
+        setError(
+          <>
+            Online sign-up isn&rsquo;t open yet. <WhatsAppLink href={fallbackUrl}>Message us on WhatsApp</WhatsAppLink>{" "}
+            and we&rsquo;ll sign you up there.
+          </>,
+        );
+      } else {
+        // Everything they typed passed our own checks, so this is on our
+        // side. Never show the server's reply: one calm line and a way out.
+        setError(
+          <>
+            We couldn&rsquo;t open your shop just now. Please try again in a moment, or{" "}
+            <WhatsAppLink href={fallbackUrl}>message us on WhatsApp</WhatsAppLink> and we&rsquo;ll finish it with you.
+          </>,
         );
       }
     } catch {
-      setError("Couldn't reach SendEbun. Check your connection and try again.");
+      setError(SAY.offline);
     }
     setBusy(false);
   }
@@ -185,10 +262,12 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
 
       {step === 1 ? (
         <form
+          key="gift"
           className="flex flex-1 flex-col gap-5"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (giftReady) go(2);
+            if (checkGift()) go(2);
           }}
         >
           <div className="flex flex-col gap-2 pt-1">
@@ -240,7 +319,7 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
             </label>
           </div>
           {photoError && (
-            <p role="alert" className="-mt-2 text-[13px] font-medium text-red-700">
+            <p role="alert" className="-mt-2 text-[14px] font-semibold text-[#B42318]">
               {photoError}
             </p>
           )}
@@ -248,32 +327,44 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
           <label className={label}>
             Gift name
             <input
+              name="giftName"
               value={giftName}
-              onChange={(e) => setNames((n) => ({ ...n, [category]: e.target.value }))}
+              onChange={(e) => {
+                fixing("giftName");
+                setNames((n) => ({ ...n, [category]: e.target.value }));
+              }}
               maxLength={80}
               required
+              aria-invalid={Boolean(problems.giftName)}
+              aria-describedby={problems.giftName ? "giftName-note" : undefined}
               className={input}
             />
+            <Note id="giftName-note" text={problems.giftName} />
           </label>
 
           <label className={label}>
             Your normal price
-            <span className="flex h-[52px] items-center overflow-hidden rounded-[14px] border-[1.5px] border-[#DCE5DE] bg-white focus-within:border-[#03432A]">
+            <span className="flex h-[52px] items-center overflow-hidden rounded-[14px] border-[1.5px] border-[#DCE5DE] bg-white focus-within:border-[#03432A] has-[[aria-invalid=true]]:border-[#B42318]">
               <span className="flex h-full items-center border-r-[1.5px] border-[#EEF2EE] pr-3 pl-[15px] text-[17px] font-semibold text-[#5A7A6C]">
                 ₦
               </span>
               <input
+                name="price"
                 inputMode="numeric"
                 placeholder="20,000"
                 value={price ? price.toLocaleString("en-NG") : ""}
                 onChange={(e) => {
                   const n = parseInt(e.target.value.replace(/\D/g, ""), 10);
+                  fixing("price");
                   setPrice(Number.isNaN(n) ? 0 : Math.min(n, 500_000));
                 }}
+                aria-invalid={Boolean(problems.price)}
+                aria-describedby={problems.price ? "price-note" : undefined}
                 aria-label="Your normal price in naira"
                 className="h-full min-w-0 flex-1 bg-transparent px-[14px] text-[17px] font-semibold text-[#03432A] outline-none placeholder:font-medium placeholder:text-[#9DB3A7]"
               />
             </span>
+            <Note id="price-note" text={problems.price} />
           </label>
 
           <div className="flex items-baseline justify-between px-0.5" aria-live="polite">
@@ -284,17 +375,21 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
           </div>
 
           <div className="flex-1" />
-          <button type="submit" className={primary} disabled={!giftReady}>
+          <button type="submit" className={primary}>
             Continue <ArrowIcon />
           </button>
         </form>
       ) : (
         <form
+          key="shop"
           className="relative flex flex-1 flex-col gap-5"
+          noValidate
           onSubmit={submit}
           onChange={(event) => {
             const field = event.target as unknown as HTMLInputElement;
-            if (field.name) setWho((w) => ({ ...w, [field.name]: field.value }));
+            if (!field.name) return;
+            setWho((w) => ({ ...w, [field.name]: field.value }));
+            fixing(field.name as Field);
           }}
         >
           <div className="flex items-center gap-3 rounded-[18px] border-[1.5px] border-[#EEF2EE] bg-white p-2.5">
@@ -326,11 +421,33 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
 
           <label className={label}>
             Business name
-            <input name="businessName" defaultValue={who.businessName} required minLength={2} maxLength={120} autoComplete="organization" className={input} />
+            <input
+              name="businessName"
+              defaultValue={who.businessName}
+              required
+              minLength={2}
+              maxLength={120}
+              autoComplete="organization"
+              aria-invalid={Boolean(problems.businessName)}
+              aria-describedby={problems.businessName ? "businessName-note" : undefined}
+              className={input}
+            />
+            <Note id="businessName-note" text={problems.businessName} />
           </label>
           <label className={label}>
             Your name
-            <input name="ownerName" defaultValue={who.ownerName} required minLength={2} maxLength={120} autoComplete="name" className={input} />
+            <input
+              name="ownerName"
+              defaultValue={who.ownerName}
+              required
+              minLength={2}
+              maxLength={120}
+              autoComplete="name"
+              aria-invalid={Boolean(problems.ownerName)}
+              aria-describedby={problems.ownerName ? "ownerName-note" : undefined}
+              className={input}
+            />
+            <Note id="ownerName-note" text={problems.ownerName} />
           </label>
           <label className={label}>
             WhatsApp number
@@ -342,13 +459,23 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
               maxLength={20}
               autoComplete="tel"
               placeholder="0803 123 4567"
+              aria-invalid={Boolean(problems.whatsappNumber)}
+              aria-describedby={problems.whatsappNumber ? "whatsappNumber-note" : undefined}
               className={input}
             />
+            <Note id="whatsappNumber-note" text={problems.whatsappNumber} />
           </label>
           {cities.length > 1 && (
             <label className={label}>
               City
-              <select name="citySlug" required defaultValue={who.citySlug ?? ""} className={input}>
+              <select
+                name="citySlug"
+                required
+                defaultValue={who.citySlug ?? ""}
+                aria-invalid={Boolean(problems.citySlug)}
+                aria-describedby={problems.citySlug ? "citySlug-note" : undefined}
+                className={input}
+              >
                 <option value="" disabled>
                   Choose your city
                 </option>
@@ -358,6 +485,7 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
                   </option>
                 ))}
               </select>
+              <Note id="citySlug-note" text={problems.citySlug} />
             </label>
           )}
 
@@ -370,7 +498,7 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
           </div>
 
           {error && (
-            <p role="alert" className="m-0 rounded-[14px] bg-red-50 px-4 py-3 text-[14px] font-medium text-red-800">
+            <p role="alert" className="m-0 rounded-[14px] bg-[#FFF4F2] px-4 py-3 text-[15px] leading-[1.45] font-medium text-[#7A271A]">
               {error}
             </p>
           )}
@@ -385,6 +513,28 @@ export function JoinFlow({ cities, fallbackUrl }: { cities: City[]; fallbackUrl:
         </form>
       )}
     </div>
+  );
+}
+
+/** The plain-words note under a box that needs fixing. */
+function Note({ id, text }: { id: string; text?: string }) {
+  if (!text) return null;
+  return (
+    <span id={id} className="flex items-center gap-1.5 text-[14px] font-semibold text-[#B42318]">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7.5v5.5M12 16.5v.01" />
+      </svg>
+      {text}
+    </span>
+  );
+}
+
+function WhatsAppLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-2">
+      {children}
+    </a>
   );
 }
 
