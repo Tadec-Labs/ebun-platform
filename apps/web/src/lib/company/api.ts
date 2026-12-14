@@ -118,6 +118,8 @@ export interface CampaignReport {
     linkSentAt: string | null;
     linkSendError: string | null;
     thanks: string | null;
+    /** Opens WhatsApp with this person's link ready. Missing on an older API. */
+    whatsappUrl?: string | null;
   }[];
   thanks: { name: string; note: string; at: string }[];
 }

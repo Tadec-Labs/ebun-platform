@@ -508,6 +508,107 @@ describe('CampaignsService', () => {
     expect(report.rows[1]).toMatchObject({ stage: 'expired', choosing: false });
     expect(report.rows[2]).toMatchObject({ stage: 'waiting', choosing: true });
   });
+
+  describe('Send on WhatsApp links in the report', () => {
+    const order = (over: Partial<CampaignOrderRow>): CampaignOrderRow => ({
+      id: 'o',
+      status: OrderStatus.Paid,
+      reveal_token: 'tok',
+      gift_template_id: 'lunch',
+      gift_value: 1_500_000,
+      delivery_fee: 0,
+      total_amount: 1_500_000,
+      gift_chosen_at: null,
+      reveal_opened_at: null,
+      expires_at: '2099-01-01T00:00:00Z',
+      ...over,
+    });
+    const person = (id: string, phone: string, linkSent: boolean) => ({
+      id,
+      name: `Person ${id}`,
+      phone,
+      email: null,
+      note: null,
+      order_id: `o-${id}`,
+      link_sent_at: linkSent ? '2026-12-01T00:00:00Z' : null,
+      link_send_error: null,
+      thanks_note: null,
+      thanks_at: null,
+    });
+
+    beforeEach(() => {
+      repo.recipients.mockResolvedValue([
+        person('waiting', '+2348031110001', false),
+        person('sent', '+2348031110002', true),
+        person('opened', '+2348031110003', true),
+        person('used', '+2348031110004', true),
+        person('expired', '+2348031110005', true),
+        person('refunded', '+2348031110006', true),
+        person('badphone', 'not-a-number', false),
+      ]);
+      repo.orders.mockResolvedValue([
+        order({ id: 'o-waiting', reveal_token: 'tok-waiting' }),
+        order({ id: 'o-sent' }),
+        order({ id: 'o-opened', status: OrderStatus.RevealOpened }),
+        order({ id: 'o-used', status: OrderStatus.Redeemed }),
+        order({ id: 'o-expired', expires_at: '2020-01-01T00:00:00Z' }),
+        order({ id: 'o-refunded', status: OrderStatus.Refunded }),
+        order({ id: 'o-badphone' }),
+      ]);
+    });
+
+    const urls = (report: {
+      rows: { name: string; whatsappUrl: string | null }[];
+    }) => Object.fromEntries(report.rows.map((r) => [r.name, r.whatsappUrl]));
+
+    it('gives a link only to people who still need theirs', async () => {
+      const report = await sut.report(campaign({ status: 'paid' }));
+      const byName = urls(report);
+
+      expect(byName['Person waiting']).toBe(
+        'https://wa.me/2348031110001?text=' +
+          encodeURIComponent(
+            'Hi Person, Acme Ltd sent you a gift on SendEbun.\n\n' +
+              'Open it here: https://app.ebun.com.ng/reveal/tok-waiting\n\n' +
+              'This link is just for you, so please don’t share it.\n' +
+              'Claim it by 1 January 2099.',
+          ),
+      );
+      expect(byName['Person sent']).toMatch(
+        /^https:\/\/wa\.me\/2348031110002\?text=/,
+      );
+      expect(byName['Person opened']).toMatch(
+        /^https:\/\/wa\.me\/2348031110003\?text=/,
+      );
+      expect(byName['Person used']).toBeNull();
+      expect(byName['Person expired']).toBeNull();
+      expect(byName['Person refunded']).toBeNull();
+      expect(byName['Person badphone']).toBeNull();
+    });
+
+    it('gives no links before payment', async () => {
+      const report = await sut.report(campaign({ status: 'awaiting_payment' }));
+      expect(report.rows.every((r) => r.whatsappUrl === null)).toBe(true);
+    });
+
+    it('gives no links before a scheduled send date, so the surprise holds', async () => {
+      const report = await sut.report(
+        campaign({ status: 'paid', send_at: '2099-06-01T08:00:00Z' }),
+      );
+      expect(report.rows.every((r) => r.whatsappUrl === null)).toBe(true);
+    });
+
+    it('gives links once a scheduled campaign has gone out', async () => {
+      const report = await sut.report(
+        campaign({
+          status: 'paid',
+          send_at: '2099-06-01T08:00:00Z',
+          links_sent_at: '2026-12-13T08:00:00Z',
+        }),
+      );
+      expect(urls(report)['Person waiting']).not.toBeNull();
+    });
+  });
 });
 
 describe('stageOf', () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { formatNaira } from "@/lib/format-money";
 import type { Campaign, CampaignReport, RecipientStage } from "@/lib/company/api";
@@ -19,6 +19,38 @@ const STAGE: Record<RecipientStage, { label: string; tone: string }> = {
 };
 
 /**
+ * Who HR has already sent on WhatsApp, remembered on this device only.
+ * It's a progress note, not proof of delivery: tapping the button opens
+ * WhatsApp, and we can't see whether Send was pressed.
+ */
+function whatsAppKey(campaignId: string): string {
+  return `sendebun.company.whatsapp.${campaignId}`;
+}
+
+function readSentOnWhatsApp(campaignId: string): string {
+  try {
+    return window.localStorage.getItem(whatsAppKey(campaignId)) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function markSentOnWhatsApp(campaignId: string, recipientId: string): void {
+  try {
+    const ids = new Set(readSentOnWhatsApp(campaignId).split(",").filter(Boolean));
+    ids.add(recipientId);
+    window.localStorage.setItem(whatsAppKey(campaignId), [...ids].join(","));
+  } catch {
+    // Private browsing or storage full: the button still works, it just won't be ticked.
+  }
+}
+
+/** Storage isn't an event source we listen to; the snapshot is re-read on every render. */
+function noSubscription(): () => void {
+  return () => undefined;
+}
+
+/**
  * After payment: who got their gift, who opened it, who used it, and
  * what they said. The thank-you notes are the part HR will screenshot;
  * the money panel is what finance will ask about.
@@ -29,6 +61,14 @@ export function CampaignReportView({ campaign, report }: { campaign: Campaign; r
   const [notice, setNotice] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [pending, start] = useTransition();
+  const [, rerender] = useState(0);
+  const sentRaw = useSyncExternalStore(
+    noSubscription,
+    () => readSentOnWhatsApp(campaign.id),
+    () => "",
+  );
+  const sentOnWhatsApp = useMemo(() => new Set(sentRaw.split(",").filter(Boolean)), [sentRaw]);
+  const canWhatsApp = report.rows.some((r) => r.whatsappUrl);
   const t = report.totals;
   const reached = t.sent + t.opened + t.on_its_way + t.used;
   const rows = useMemo(
@@ -83,8 +123,10 @@ export function CampaignReportView({ campaign, report }: { campaign: Campaign; r
       </div>
 
       <p className="text-xs text-zinc-500">
-        The link sheet has everyone&rsquo;s personal link — share it over WhatsApp or your own email for anyone without an
-        email address. Each link is for one person only.
+        {canWhatsApp
+          ? "Tap \u201cSend on WhatsApp\u201d next to a name: WhatsApp opens with their link ready, and you press Send. "
+          : ""}
+        The link sheet has everyone&rsquo;s personal link too. Each link is for one person only.
       </p>
       {notice && <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-emerald-900">{notice}</p>}
       {errors.length > 0 && <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-red-800">{errors.join(" ")}</p>}
@@ -132,10 +174,28 @@ export function CampaignReportView({ campaign, report }: { campaign: Campaign; r
                     <td className="px-4 py-2.5">
                       <p className="font-medium">{r.name}</p>
                       {r.linkSendError && !r.linkSentAt && (
-                        <p className="text-xs text-red-700">Email didn&rsquo;t go — share from the link sheet.</p>
+                        <p className="text-xs text-red-700">
+                          Email didn&rsquo;t go — {r.whatsappUrl ? "send it on WhatsApp." : "share from the link sheet."}
+                        </p>
                       )}
                       {!r.email && r.stage === "waiting" && campaign.linksSentAt && (
-                        <p className="text-xs text-amber-800">No email — share from the link sheet.</p>
+                        <p className="text-xs text-amber-800">
+                          No email — {r.whatsappUrl ? "send it on WhatsApp." : "share from the link sheet."}
+                        </p>
+                      )}
+                      {r.whatsappUrl && (
+                        <a
+                          href={r.whatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => {
+                            markSentOnWhatsApp(campaign.id, r.recipientId);
+                            rerender((n) => n + 1);
+                          }}
+                          className="mt-1.5 inline-flex items-center rounded-md border border-emerald-700 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-emerald-800 hover:bg-emerald-50"
+                        >
+                          {sentOnWhatsApp.has(r.recipientId) ? "Sent on WhatsApp \u2713 · Send again" : "Send on WhatsApp"}
+                        </a>
                       )}
                     </td>
                     <td className="px-4 py-2.5">

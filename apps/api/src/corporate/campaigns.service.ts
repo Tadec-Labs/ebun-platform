@@ -26,6 +26,7 @@ import {
   CampaignsRepository,
 } from './campaigns.repository';
 import { MAX_CAMPAIGN_RECIPIENTS, parseRecipientList } from './recipient-list';
+import { whatsAppShareUrl } from './whatsapp-share';
 import type {
   CreateCampaignDto,
   UpdateCampaignDetailsDto,
@@ -145,6 +146,12 @@ export interface CampaignReportRow {
   linkSentAt: string | null;
   linkSendError: string | null;
   thanks: string | null;
+  /**
+   * Opens WhatsApp on HR's phone with the person's link ready to send.
+   * Null when there's nothing to send: not paid, before the scheduled
+   * send date, or the gift is already used, expired or refunded.
+   */
+  whatsappUrl: string | null;
 }
 
 export interface CampaignReport {
@@ -672,6 +679,12 @@ export class CampaignsService {
     const orderById = new Map(orders.map((o) => [o.id, o]));
     const optionById = new Map(options.map((o) => [o.giftTemplateId, o]));
     const now = Date.now();
+    // Before a scheduled send date, sharing early would spoil the surprise.
+    const shareable =
+      campaign.status === 'paid' &&
+      (Boolean(campaign.links_sent_at) ||
+        !campaign.send_at ||
+        new Date(campaign.send_at).getTime() <= now);
 
     const totals = {
       people: recipients.length,
@@ -730,6 +743,16 @@ export class CampaignsService {
         linkSentAt: r.link_sent_at,
         linkSendError: r.link_send_error,
         thanks: r.thanks_note,
+        whatsappUrl:
+          shareable && order && SHAREABLE_STAGES.has(stage)
+            ? whatsAppShareUrl({
+                phone: r.phone,
+                name: r.name,
+                companyName: campaign.company_name,
+                giftUrl: this.revealUrl(order.reveal_token),
+                expiresAt: order.expires_at,
+              })
+            : null,
       });
     }
 
@@ -751,6 +774,14 @@ export class CampaignsService {
 
   async findByPortalToken(token: string): Promise<CampaignRow | null> {
     return this.repository.findByPortalToken(token);
+  }
+
+  private revealUrl(token: string): string {
+    const base = (this.config.get<string>('WEB_APP_BASE_URL') ?? '').replace(
+      /\/+$/,
+      '',
+    );
+    return `${base}/reveal/${token}`;
   }
 
   portalUrl(campaign: CampaignRow): string {
@@ -1002,6 +1033,13 @@ const PROBLEM = new Set<string>([
   OrderStatus.RedemptionFailed,
   OrderStatus.VendorDeclined,
   OrderStatus.VendorTimeout,
+]);
+
+/** Stages where the person still needs (or may need again) their link. */
+const SHAREABLE_STAGES: ReadonlySet<RecipientStage> = new Set([
+  'waiting',
+  'sent',
+  'opened',
 ]);
 
 export function stageOf(
