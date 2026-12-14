@@ -86,4 +86,43 @@ describe('parseRecipientList', () => {
       parseRecipientList('name,phone\n\n\nAda,08031234567\n\n').people,
     ).toHaveLength(1);
   });
+
+  describe('the city column', () => {
+    const live: Record<string, string> = { abuja: 'abuja', akure: 'akure' };
+    const resolve = (raw: string) => live[raw.trim().toLowerCase()] ?? null;
+
+    it("reads each person's city, matched to a city we serve", () => {
+      const { people, problems } = parseRecipientList(
+        'Name,Phone,City,Team\nAda,08031234567, Abuja ,Finance\nTunde,08051112222,,Sales\n',
+        resolve,
+      );
+      expect(problems).toEqual([]);
+      expect(people).toEqual([
+        {
+          name: 'Ada',
+          phone: '+2348031234567',
+          email: null,
+          note: 'Finance',
+          city_slug: 'abuja',
+        },
+        {
+          name: 'Tunde',
+          phone: '+2348051112222',
+          email: null,
+          note: 'Sales',
+          city_slug: null,
+        },
+      ]);
+    });
+
+    it('turns away a row in a city we do not serve, and keeps the rest', () => {
+      const { people, problems } = parseRecipientList(
+        'name,phone,location\nAda,08031234567,Ibadan\nFemi,08061112222,akure\n',
+        resolve,
+      );
+      expect(people.map((p) => p.name)).toEqual(['Femi']);
+      expect(problems.map((p) => p.line)).toEqual([2]);
+      expect(problems[0].reason).toMatch(/don't send gifts in "Ibadan" yet/);
+    });
+  });
 });

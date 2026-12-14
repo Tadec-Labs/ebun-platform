@@ -9,6 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { FulfillmentType, OrderStatus } from '@ebun/types';
 import { AuditService } from '../audit/audit.service';
+import { CitiesService, type CityView } from '../cities/cities.service';
 import { GiftsService } from '../gifts/gifts.service';
 import type { GiftTemplateRow } from '../gifts/gift-templates.repository';
 import { PricingService } from '../pricing/pricing.service';
@@ -84,6 +85,10 @@ export interface CampaignView {
   };
   sendAt: string | null;
   giftDays: number;
+  /** Where most of the people are; anyone without a city of their own is here. */
+  defaultCity: string | null;
+  /** The cities SendEbun serves today, for the picker. */
+  cities: CityView[];
   options: CampaignGiftOptionView[];
   recipientsCount: number;
   /** Live while editing; the frozen snapshot once checkout has started. */
@@ -185,6 +190,7 @@ export class CampaignsService {
     private readonly media: MessageMediaService,
     private readonly audit: AuditService,
     private readonly config: ConfigService,
+    private readonly cities: CitiesService,
   ) {}
 
   // ------------------------------------------------------------------ ops
@@ -309,6 +315,14 @@ export class CampaignsService {
       campaign.message_url && campaign.message_type !== 'text'
         ? await this.media.playbackUrl(campaign.message_url)
         : null;
+    const liveCities = await this.cities.listLive();
+    const missing =
+      campaign.status === 'draft'
+        ? [
+            ...missingFor(campaign, options, count),
+            ...(await this.cityGaps(campaign, options, liveCities)),
+          ]
+        : [];
     return {
       id: campaign.id,
       status: campaign.status,
@@ -325,22 +339,37 @@ export class CampaignsService {
       },
       sendAt: campaign.send_at,
       giftDays: campaign.gift_days,
+      defaultCity: campaign.default_city_slug ?? null,
+      cities: liveCities,
       options,
       recipientsCount: count,
       quote,
-      missing:
-        campaign.status === 'draft' ? missingFor(campaign, options, count) : [],
+      missing,
       paidAt: campaign.paid_at,
       linksSentAt: campaign.links_sent_at,
       mediaEnabled: this.media.isEnabled(),
     };
   }
 
-  /** Gifts a company can offer: the live catalogue, minus types a campaign can't fulfil. */
-  async catalogue() {
-    const items = await this.gifts.listAvailable();
+  /**
+   * Gifts a company can offer: the live catalogue, minus types a campaign
+   * can't fulfil, and — once we know where its people are — minus gifts
+   * no shop in any of those cities sells. Each says where it works, so HR
+   * can cover every city on the list.
+   */
+  async catalogue(campaign: CampaignRow) {
+    const [items, wanted] = await Promise.all([
+      this.gifts.listAvailable(),
+      this.campaignCities(campaign),
+    ]);
     return items
       .filter((item) => CAMPAIGN_GIFT_TYPES.has(item.deliveryType))
+      .filter(
+        (item) =>
+          wanted.size === 0 ||
+          item.nationwide ||
+          item.cities.some((c) => wanted.has(c.city)),
+      )
       .map((item) => ({
         id: item.id,
         name: item.name,
@@ -351,6 +380,8 @@ export class CampaignsService {
         giftValue: item.basePrice,
         deliveryFee: item.deliveryFee,
         seatPrice: item.basePrice + item.deliveryFee,
+        nationwide: item.nationwide,
+        cities: item.cities.map((c) => c.city),
       }));
   }
 
@@ -364,6 +395,11 @@ export class CampaignsService {
       changes.sender_display_name = dto.senderDisplayName;
     if (dto.messageText !== undefined) changes.message_text = dto.messageText;
     if (dto.giftDays !== undefined) changes.gift_days = dto.giftDays;
+    if (dto.defaultCity !== undefined) {
+      if (dto.defaultCity !== null)
+        await this.cities.requireLive(dto.defaultCity);
+      changes.default_city_slug = dto.defaultCity;
+    }
     if (dto.sendAt !== undefined) {
       if (dto.sendAt !== null) {
         const at = new Date(dto.sendAt);
@@ -454,7 +490,17 @@ export class CampaignsService {
     list: string,
   ): Promise<AddRecipientsResult> {
     this.assertDraft(campaign);
-    const parsed = parseRecipientList(list);
+    const live = await this.cities.listLive();
+    const bySpelling = new Map<string, string>();
+    for (const city of live) {
+      bySpelling.set(city.slug, city.slug);
+      bySpelling.set(city.name.toLowerCase(), city.slug);
+    }
+    const parsed = parseRecipientList(
+      list,
+      (raw) =>
+        bySpelling.get(raw.trim().toLowerCase().replace(/\s+/g, ' ')) ?? null,
+    );
     const existing = await this.repository.countRecipients(campaign.id);
     if (existing + parsed.people.length > MAX_CAMPAIGN_RECIPIENTS) {
       throw new BadRequestException(
@@ -513,7 +559,10 @@ export class CampaignsService {
     }
     const views = await this.optionViews(campaign);
     const count = await this.repository.countRecipients(campaign.id);
-    const missing = missingFor(campaign, views, count);
+    const missing = [
+      ...missingFor(campaign, views, count),
+      ...(await this.cityGaps(campaign, views, await this.cities.listLive())),
+    ];
     if (missing.length > 0) {
       throw new BadRequestException(`Before paying: ${missing.join(' ')}`);
     }
@@ -796,6 +845,69 @@ export class CampaignsService {
       });
     }
     return views;
+  }
+
+  /** The campaign's main city plus every city on its list. */
+  private async campaignCities(campaign: CampaignRow): Promise<Set<string>> {
+    const people = await this.repository.recipients(campaign.id);
+    const cities = new Set<string>();
+    if (campaign.default_city_slug) cities.add(campaign.default_city_slug);
+    for (const person of people) {
+      if (person.city_slug) cities.add(person.city_slug);
+    }
+    return cities;
+  }
+
+  /**
+   * What stops someone on the list from getting a gift they can use:
+   * nobody knows where they are, or nothing offered is sold in their
+   * city. Checked against the live catalogue, city by city — the same
+   * rule (findAvailableById with a city) that stops a single gift being
+   * bought for a city with no shop.
+   */
+  private async cityGaps(
+    campaign: CampaignRow,
+    options: CampaignGiftOptionView[],
+    liveCities: CityView[],
+  ): Promise<string[]> {
+    if (options.length === 0) return [];
+    const people = await this.repository.recipients(campaign.id);
+    if (people.length === 0) return [];
+
+    const perCity = new Map<string | null, number>();
+    for (const person of people) {
+      const city = person.city_slug ?? campaign.default_city_slug ?? null;
+      perCity.set(city, (perCity.get(city) ?? 0) + 1);
+    }
+
+    const gaps: string[] = [];
+    const noCity = perCity.get(null) ?? 0;
+    if (noCity > 0) {
+      gaps.push(
+        `Choose where most of your people are, or add a city column to your list: ${noCity} ${noCity === 1 ? 'person has' : 'people have'} no city, so we can't tell which gifts they can use.`,
+      );
+    }
+    const names = new Map(liveCities.map((c) => [c.slug, c.name]));
+    for (const [city, count] of perCity) {
+      if (city === null) continue;
+      let covered = false;
+      for (const option of options) {
+        try {
+          await this.gifts.findAvailableById(option.giftTemplateId, city);
+          covered = true;
+          break;
+        } catch {
+          // Not sold there; try the next option.
+        }
+      }
+      if (!covered) {
+        const name = names.get(city) ?? city;
+        gaps.push(
+          `${count} ${count === 1 ? 'person' : 'people'} in ${name} ${count === 1 ? 'has' : 'have'} no gift they can use there. Add a gift sold in ${name}.`,
+        );
+      }
+    }
+    return gaps;
   }
 
   private quote(

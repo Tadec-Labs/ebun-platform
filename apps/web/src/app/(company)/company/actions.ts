@@ -26,6 +26,7 @@ export async function saveDetailsAction(details: {
   messageText?: string;
   sendAt?: string | null;
   giftDays?: number;
+  defaultCity?: string | null;
 }): Promise<Result<Campaign>> {
   return run(() => companyFetch<Campaign>("", { method: "PATCH", body: details }));
 }

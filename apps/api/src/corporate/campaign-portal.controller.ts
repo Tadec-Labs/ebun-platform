@@ -54,8 +54,8 @@ export class CampaignPortalController {
 
   /** Gifts they can offer. */
   @Get('gifts')
-  catalogue() {
-    return this.campaigns.catalogue();
+  catalogue(@Req() request: CampaignRequest) {
+    return this.campaigns.catalogue(campaignOf(request));
   }
 
   @Patch()
@@ -106,6 +106,7 @@ export class CampaignPortalController {
         phone: r.phone,
         email: r.email,
         note: r.note,
+        city: r.city_slug,
       })),
     );
   }

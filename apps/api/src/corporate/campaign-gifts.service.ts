@@ -50,6 +50,7 @@ export class CampaignGiftsService {
     campaign_id?: unknown;
     status: string;
     gift_chosen_at?: unknown;
+    recipient_city_slug?: string | null;
   }): Promise<CampaignRevealInfo | null> {
     if (typeof order.campaign_id !== 'string') return null;
     const [campaign, recipient] = await Promise.all([
@@ -63,6 +64,8 @@ export class CampaignGiftsService {
       const options = await this.repository.options(order.campaign_id);
       choices = [];
       for (const option of options) {
+        // Only what a shop in their city can hand over.
+        if (!(await this.soldIn(option.gift_template_id, order))) continue;
         const template = await this.gifts.findById(option.gift_template_id);
         choices.push({
           giftTemplateId: template.id,
@@ -89,11 +92,20 @@ export class CampaignGiftsService {
    * straight away, so the page they land on has it ready.
    */
   async choose(
-    order: { id: string; campaign_id?: unknown },
+    order: {
+      id: string;
+      campaign_id?: unknown;
+      recipient_city_slug?: string | null;
+    },
     giftTemplateId: string,
   ): Promise<void> {
     if (typeof order.campaign_id !== 'string') {
       throw new BadRequestException('This gift has nothing to choose.');
+    }
+    if (!(await this.soldIn(giftTemplateId, order))) {
+      throw new ConflictException(
+        "That gift isn't available where you are. Choose another one.",
+      );
     }
     const chosen = await this.repository.chooseGift(order.id, giftTemplateId);
     if (!chosen) {
@@ -130,6 +142,27 @@ export class CampaignGiftsService {
       throw new ConflictException(
         'You have already said thank you for this gift.',
       );
+    }
+  }
+
+  /**
+   * Whether a shop in the recipient's city sells this gift today. Orders
+   * without a city (campaigns paid before cities existed) keep every
+   * option, as before.
+   */
+  private async soldIn(
+    giftTemplateId: string,
+    order: { recipient_city_slug?: string | null },
+  ): Promise<boolean> {
+    if (!order.recipient_city_slug) return true;
+    try {
+      await this.gifts.findAvailableById(
+        giftTemplateId,
+        order.recipient_city_slug,
+      );
+      return true;
+    } catch {
+      return false;
     }
   }
 }

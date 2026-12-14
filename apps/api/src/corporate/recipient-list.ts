@@ -36,12 +36,20 @@ export function normalisePhone(raw: string): string | null {
  * what copying from Excel or Google Sheets gives you).
  *
  * Columns are found by their heading, in any order: name, phone, email,
- * and an optional note (team, city — whatever they want back in the
- * report). Without a heading row, the order name, phone, email, note is
- * assumed. Bad rows are reported, not fatal: one typo in row 214 must not
- * cost HR the other 299 people.
+ * an optional city, and an optional note (team, department — whatever
+ * they want back in the report). Without a heading row, the order name,
+ * phone, email, note is assumed. Bad rows are reported, not fatal: one
+ * typo in row 214 must not cost HR the other 299 people.
+ *
+ * `resolveCity` turns what HR typed ("Abuja", " akure ") into the slug of
+ * a city SendEbun serves, or null. With it, a city column is that
+ * person's city — their gift options follow it — and a city we don't
+ * serve turns the row away. Without it, a city column is just a note.
  */
-export function parseRecipientList(text: string): ParsedRecipientList {
+export function parseRecipientList(
+  text: string,
+  resolveCity?: (raw: string) => string | null,
+): ParsedRecipientList {
   const rows = splitRows(text.replace(/^\uFEFF/, ''));
   const problems: ParsedRecipientList['problems'] = [];
   const people: NewRecipient[] = [];
@@ -53,10 +61,13 @@ export function parseRecipientList(text: string): ParsedRecipientList {
   let nameAt = find('name', 'full name', 'recipient');
   let phoneAt = find('phone', 'whatsapp', 'mobile', 'number', 'tel');
   let emailAt = find('email', 'e-mail', 'mail');
-  let noteAt = find('note', 'team', 'department', 'dept', 'city', 'location');
+  let cityAt = resolveCity ? find('city', 'location') : -1;
+  let noteAt = resolveCity
+    ? find('note', 'team', 'department', 'dept')
+    : find('note', 'team', 'department', 'dept', 'city', 'location');
   const hasHeader = nameAt >= 0 && phoneAt >= 0;
   if (!hasHeader) {
-    [nameAt, phoneAt, emailAt, noteAt] = [0, 1, 2, 3];
+    [nameAt, phoneAt, emailAt, noteAt, cityAt] = [0, 1, 2, 3, -1];
   }
 
   const seen = new Set<string>();
@@ -68,6 +79,7 @@ export function parseRecipientList(text: string): ParsedRecipientList {
     const phone = normalisePhone(cell(phoneAt));
     const emailRaw = cell(emailAt).toLowerCase();
     const note = cell(noteAt).slice(0, 120) || null;
+    const cityRaw = cell(cityAt);
 
     if (!name) {
       problems.push({ line: row.line, reason: 'No name.' });
@@ -98,8 +110,25 @@ export function parseRecipientList(text: string): ParsedRecipientList {
       });
       continue;
     }
+    let citySlug: string | null = null;
+    if (resolveCity && cityRaw) {
+      citySlug = resolveCity(cityRaw);
+      if (!citySlug) {
+        problems.push({
+          line: row.line,
+          reason: `We don't send gifts in "${cityRaw.slice(0, 40)}" yet. Change the city, or leave it blank to use the campaign's main city.`,
+        });
+        continue;
+      }
+    }
     seen.add(phone);
-    people.push({ name, phone, email: emailRaw || null, note });
+    people.push({
+      name,
+      phone,
+      email: emailRaw || null,
+      note,
+      ...(cityAt >= 0 ? { city_slug: citySlug } : {}),
+    });
   }
   return { people, problems };
 }

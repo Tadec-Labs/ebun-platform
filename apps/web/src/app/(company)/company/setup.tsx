@@ -460,6 +460,8 @@ function GiftStep({
         giftValue: o.giftValue,
         deliveryFee: o.deliveryFee,
         seatPrice: o.seatPrice,
+        nationwide: false,
+        cities: [] as string[],
         unavailable: true,
       }));
     return [...gone, ...catalogue.map((c) => ({ ...c, unavailable: false }))];
@@ -471,8 +473,16 @@ function GiftStep({
     );
   }
 
+  const cityName = useMemo(
+    () => new Map((campaign.cities ?? []).map((c) => [c.slug, c.name])),
+    [campaign.cities],
+  );
+
   return (
     <div className="flex flex-col gap-4">
+      {campaign.cities && campaign.cities.length > 0 && (
+        <MainCity campaign={campaign} locked={locked} />
+      )}
       <p className="text-zinc-600">
         Pick one gift for everyone, or up to three and let each person choose. Everyone&rsquo;s gift is priced at
         the dearest option you pick, so they can choose freely; if someone picks a cheaper one, the difference is
@@ -517,6 +527,13 @@ function GiftStep({
                       <span className="ml-1 text-xs font-normal text-zinc-500">incl. {formatNaira(item.deliveryFee)} delivery</span>
                     )}
                   </p>
+                  {!item.unavailable && (item.nationwide || (item.cities?.length ?? 0) > 0) && (
+                    <p className="text-xs text-zinc-500">
+                      {item.nationwide
+                        ? "Works anywhere in Nigeria"
+                        : `Works in ${(item.cities ?? []).map((c) => cityName.get(c) ?? c).join(", ")}`}
+                    </p>
+                  )}
                   {item.unavailable && <p className="text-xs font-medium text-red-700">No longer available — remove it.</p>}
                 </div>
               </button>
@@ -557,6 +574,64 @@ function GiftStep({
   );
 }
 
+/**
+ * Where most of the people are. Anyone on the list without a city of
+ * their own is treated as being here, and the gifts above are the ones
+ * shops in the campaign's cities can hand over.
+ */
+function MainCity({ campaign, locked }: { campaign: Campaign; locked: boolean }) {
+  const router = useRouter();
+  const [city, setCity] = useState(campaign.defaultCity ?? "");
+  const [errors, setErrors] = useState<string[]>([]);
+  const [pending, start] = useTransition();
+  const changed = city !== (campaign.defaultCity ?? "");
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+      <label className="flex flex-col gap-1">
+        <span className="font-medium">Where are most of your people?</span>
+        <span className="text-xs text-zinc-500">
+          People in other cities? Add a <strong>city</strong> column to your list in step 3. Each person only sees
+          gifts they can use where they are.
+        </span>
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <select
+          className={`${input} max-w-xs`}
+          value={city}
+          disabled={locked || pending}
+          onChange={(e) => setCity(e.target.value)}
+        >
+          <option value="">Choose a city</option>
+          {(campaign.cities ?? []).map((c) => (
+            <option key={c.slug} value={c.slug}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        {!locked && (
+          <button
+            type="button"
+            className={secondary}
+            disabled={pending || !changed}
+            onClick={() =>
+              start(async () => {
+                setErrors([]);
+                const result = await saveDetailsAction({ defaultCity: city || null });
+                if (!result.ok) setErrors(result.errors);
+                else router.refresh();
+              })
+            }
+          >
+            {pending ? "Saving…" : changed ? "Save city" : "Saved"}
+          </button>
+        )}
+      </div>
+      <Errors errors={errors} />
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ 3
 
 function PeopleStep({
@@ -582,14 +657,15 @@ function PeopleStep({
         <>
           <p className="text-zinc-600">
             Paste from Excel or Google Sheets, or upload a CSV. Columns: <strong>name</strong>, <strong>phone</strong>,
-            and ideally <strong>email</strong> (we email each person their link). An optional <strong>note</strong>{" "}
-            column — team, city — comes back in your report.
+            and ideally <strong>email</strong> (we email each person their link). Add a <strong>city</strong> column
+            if people are in different cities; anyone without one gets the main city from step 2. An optional{" "}
+            <strong>note</strong> column — team, department — comes back in your report.
           </p>
           <textarea
             className={`${input} min-h-32 font-mono text-xs`}
             value={list}
             onChange={(e) => setList(e.target.value)}
-            placeholder={"name,phone,email,note\nAda Obi,08031234567,ada@company.ng,Finance"}
+            placeholder={"name,phone,email,city,note\nAda Obi,08031234567,ada@company.ng,Abuja,Finance"}
           />
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -680,6 +756,7 @@ function PeopleStep({
                 <th className="px-3 py-2 font-medium">Name</th>
                 <th className="px-3 py-2 font-medium">Phone</th>
                 <th className="px-3 py-2 font-medium">Email</th>
+                <th className="px-3 py-2 font-medium">City</th>
                 <th className="px-3 py-2 font-medium">Note</th>
                 <th />
               </tr>
@@ -690,6 +767,11 @@ function PeopleStep({
                   <td className="px-3 py-2">{p.name}</td>
                   <td className="px-3 py-2 tabular-nums">{p.phone}</td>
                   <td className="px-3 py-2">{p.email ?? <span className="text-amber-700">No email — share from link sheet</span>}</td>
+                  <td className="px-3 py-2 text-zinc-600">
+                    {p.city
+                      ? (campaign.cities?.find((c) => c.slug === p.city)?.name ?? p.city)
+                      : <span className="text-zinc-400">Main city</span>}
+                  </td>
                   <td className="px-3 py-2 text-zinc-600">{p.note}</td>
                   <td className="px-3 py-2 text-right">
                     {!locked && (

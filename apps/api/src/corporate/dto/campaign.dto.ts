@@ -132,6 +132,17 @@ export class UpdateCampaignDetailsDto {
   @Min(7)
   @Max(90)
   giftDays?: number;
+
+  /** Where most of the people are (a city slug); null to clear it. */
+  @IsOptional()
+  @Transform(blankToNull)
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/, {
+    message: 'Choose a city from the list.',
+  })
+  @MaxLength(40)
+  defaultCity?: string | null;
 }
 
 export class SetCampaignGiftsDto {

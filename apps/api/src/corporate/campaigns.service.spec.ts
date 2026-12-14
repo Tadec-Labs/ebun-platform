@@ -2,6 +2,7 @@ import { BadGatewayException, ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { FulfillmentType, OrderStatus } from '@ebun/types';
 import { AuditService } from '../audit/audit.service';
+import { CitiesService } from '../cities/cities.service';
 import { GiftsService } from '../gifts/gifts.service';
 import { MessageMediaService } from '../media/message-media.service';
 import { PaystackClientService } from '../paystack/paystack-client.service';
@@ -94,6 +95,7 @@ describe('CampaignsService', () => {
   };
   let paystack: { initializeTransaction: jest.Mock };
   let audit: { record: jest.Mock };
+  let cities: { listLive: jest.Mock; requireLive: jest.Mock };
   let sut: CampaignsService;
 
   beforeEach(() => {
@@ -137,6 +139,19 @@ describe('CampaignsService', () => {
         .mockResolvedValue({ authorizationUrl: 'https://paystack/checkout' }),
     };
     audit = { record: jest.fn().mockResolvedValue(undefined) };
+    cities = {
+      listLive: jest.fn().mockResolvedValue([
+        { slug: 'akure', name: 'Akure', state: 'Ondo' },
+        { slug: 'abuja', name: 'Abuja', state: 'FCT' },
+      ]),
+      requireLive: jest.fn((slug: string) =>
+        slug === 'akure' || slug === 'abuja'
+          ? Promise.resolve({ slug, live: true })
+          : Promise.reject(
+              new Error("We don't deliver gifts in that city yet."),
+            ),
+      ),
+    };
     const pricing = {
       priceGift: (v: number, t?: FulfillmentType) => {
         const deliveryFee = t === FulfillmentType.Physical ? DELIVERY : 0;
@@ -160,6 +175,7 @@ describe('CampaignsService', () => {
       } as unknown as MessageMediaService,
       audit as unknown as AuditService,
       { get: () => 'https://app.ebun.com.ng' } as unknown as ConfigService,
+      cities as unknown as CitiesService,
     );
   });
 
@@ -255,6 +271,124 @@ describe('CampaignsService', () => {
       /can't be sent in a company campaign/,
     );
     expect(repo.replaceOptions).not.toHaveBeenCalled();
+  });
+
+  describe('cities', () => {
+    /** Lunch is sold in Akure only; the hamper in Akure and Abuja. */
+    const SOLD: Record<string, string[]> = {
+      lunch: ['akure'],
+      hamper: ['akure', 'abuja'],
+    };
+    const person = (city_slug: string | null) => ({
+      id: `r-${Math.random()}`,
+      campaign_id: 'c1',
+      name: 'P',
+      phone: '+2348031234567',
+      email: null,
+      note: null,
+      city_slug,
+      order_id: null,
+      link_sent_at: null,
+      link_send_error: null,
+      thanks_note: null,
+      thanks_at: null,
+      created_at: 't',
+    });
+
+    beforeEach(() => {
+      gifts.findAvailableById.mockImplementation((id: string, city?: string) =>
+        !city || SOLD[id]?.includes(city)
+          ? Promise.resolve(TEMPLATES[id])
+          : Promise.reject(new Error('not sold there')),
+      );
+    });
+
+    it('blocks paying when people in a city have nothing they can use there', async () => {
+      repo.options.mockResolvedValue([
+        {
+          campaign_id: 'c1',
+          gift_template_id: 'lunch',
+          position: 0,
+          gift_value: null,
+          delivery_fee: null,
+        },
+      ]);
+      repo.recipients.mockResolvedValue([
+        person(null),
+        person('abuja'),
+        person('abuja'),
+      ]);
+      repo.countRecipients.mockResolvedValue(3);
+
+      const view = await sut.view(campaign({ default_city_slug: 'akure' }));
+      expect(view.missing).toEqual([
+        expect.stringMatching(
+          /^2 people in Abuja have no gift they can use there/,
+        ),
+      ]);
+      await expect(
+        sut.checkout(campaign({ default_city_slug: 'akure' })),
+      ).rejects.toThrow(/2 people in Abuja/);
+      expect(paystack.initializeTransaction).not.toHaveBeenCalled();
+    });
+
+    it('is ready when every city has at least one gift', async () => {
+      repo.recipients.mockResolvedValue([person(null), person('abuja')]);
+      repo.countRecipients.mockResolvedValue(2);
+      const view = await sut.view(campaign({ default_city_slug: 'akure' }));
+      expect(view.missing).toEqual([]);
+      expect(view.defaultCity).toBe('akure');
+    });
+
+    it('asks for the main city when someone has no city of their own', async () => {
+      repo.recipients.mockResolvedValue([person(null)]);
+      repo.countRecipients.mockResolvedValue(1);
+      const view = await sut.view(campaign());
+      expect(view.missing).toEqual([
+        expect.stringMatching(/Choose where most of your people are/),
+      ]);
+    });
+
+    it("files each person under the city in the list, and turns away cities we don't serve", async () => {
+      const result = await sut.addRecipients(
+        campaign(),
+        'name,phone,city\nAda,08031234567,Abuja\nFemi,08061112222,Ibadan\n',
+      );
+      expect(repo.addRecipients).toHaveBeenCalledWith('c1', [
+        expect.objectContaining({ name: 'Ada', city_slug: 'abuja' }),
+      ]);
+      expect(result.problems.map((p) => p.line)).toEqual([3]);
+      expect(result.problems[0].reason).toMatch(/"Ibadan"/);
+    });
+
+    it('saves the main city only if we serve it', async () => {
+      await sut.updateDetails(campaign(), { defaultCity: 'abuja' });
+      expect(repo.update).toHaveBeenCalledWith(
+        'c1',
+        { default_city_slug: 'abuja' },
+        ['draft'],
+      );
+      await expect(
+        sut.updateDetails(campaign(), { defaultCity: 'ibadan' }),
+      ).rejects.toThrow(/don't deliver/);
+    });
+
+    it("offers only gifts sold in at least one of the campaign's cities, with where each works", async () => {
+      gifts.listAvailable.mockResolvedValue([
+        catalogItem('lunch', ['akure']),
+        catalogItem('hamper', ['akure', 'abuja']),
+        catalogItem('cake', ['lagos']),
+      ]);
+      repo.recipients.mockResolvedValue([person('abuja')]);
+
+      const items = await sut.catalogue(
+        campaign({ default_city_slug: 'akure' }),
+      );
+      expect(items.map((i) => [i.id, i.cities])).toEqual([
+        ['lunch', ['akure']],
+        ['hamper', ['akure', 'abuja']],
+      ]);
+    });
   });
 
   it('caps a campaign at 2,000 people', async () => {
@@ -416,3 +550,25 @@ describe('stageOf', () => {
     expect(stageOf(order, { link_sent_at: 't' }, 'physical', now)).toBe('sent');
   });
 });
+
+function catalogItem(id: string, cities: string[]) {
+  return {
+    id,
+    name: id,
+    description: null,
+    category: 'treats',
+    imageUrl: null,
+    basePrice: 1_000_000,
+    serviceFee: 0,
+    deliveryFee: 0,
+    totalPrice: 1_000_000,
+    deliveryType: FulfillmentType.DigitalVoucher,
+    deliveryWindow: null,
+    requiresAddress: false,
+    featured: false,
+    occasions: [],
+    bookingStyle: 'pickup',
+    nationwide: false,
+    cities: cities.map((city) => ({ city, sellers: [], deliveryAreas: [] })),
+  };
+}

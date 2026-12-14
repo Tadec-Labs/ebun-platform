@@ -34,6 +34,8 @@ export interface CampaignRow {
   paystack_reference: string | null;
   paid_at: string | null;
   links_sent_at: string | null;
+  /** Where most of the people are; anyone without their own city is here. */
+  default_city_slug?: string | null;
   created_by?: string | null;
   created_at: string;
   updated_at: string;
@@ -54,6 +56,8 @@ export interface CampaignRecipientRow {
   phone: string;
   email: string | null;
   note: string | null;
+  /** Where this person is. Null = the campaign's main city. */
+  city_slug: string | null;
   order_id: string | null;
   link_sent_at: string | null;
   link_send_error: string | null;
@@ -79,13 +83,13 @@ export interface CampaignOrderRow {
 export type NewRecipient = Pick<
   CampaignRecipientRow,
   'name' | 'phone' | 'email' | 'note'
->;
+> & { city_slug?: string | null };
 
 const CAMPAIGN_COLUMNS =
-  'id, lead_id, company_name, contact_name, contact_email, contact_phone, title, sender_display_name, message_text, message_type, message_url, message_duration_secs, send_at, gift_days, fee_bps, status, portal_token, recipients_count, seat_price, gift_total, fee_amount, amount_due, paystack_reference, paid_at, links_sent_at, created_at, updated_at';
+  'id, lead_id, company_name, contact_name, contact_email, contact_phone, title, sender_display_name, message_text, message_type, message_url, message_duration_secs, send_at, gift_days, fee_bps, status, portal_token, recipients_count, seat_price, gift_total, fee_amount, amount_due, paystack_reference, paid_at, links_sent_at, default_city_slug, created_at, updated_at';
 
 const RECIPIENT_COLUMNS =
-  'id, campaign_id, name, phone, email, note, order_id, link_sent_at, link_send_error, thanks_note, thanks_at, created_at';
+  'id, campaign_id, name, phone, email, note, city_slug, order_id, link_sent_at, link_send_error, thanks_note, thanks_at, created_at';
 
 type Result<T> = { data: T | null; error: PostgrestError | null };
 
