@@ -55,11 +55,19 @@ export default async function CompanyPage({ searchParams }: PageProps<"/company"
   if (campaign.status === "paid") {
     const report = await companyFetch<CampaignReport>("/report");
     if (!report) return <Problem text="Couldn't load the report. Refresh the page." />;
-    return <CampaignReportView campaign={campaign} report={report} />;
+    return (
+      <div className="mx-auto w-full max-w-4xl">
+        <CampaignReportView campaign={campaign} report={report} />
+      </div>
+    );
   }
 
   if (campaign.status === "awaiting_payment" && backFromPaystack) {
-    return <ConfirmingPayment />;
+    return (
+      <div className="mx-auto w-full max-w-xl">
+        <ConfirmingPayment />
+      </div>
+    );
   }
 
   const [catalogue, people] = await Promise.all([

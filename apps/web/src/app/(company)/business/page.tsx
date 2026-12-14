@@ -65,7 +65,7 @@ export default async function BusinessHomePage() {
   const owner = me.role === "owner";
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">{me.company.displayName}</h1>

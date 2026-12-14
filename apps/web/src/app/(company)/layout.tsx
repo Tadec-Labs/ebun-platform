@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { BrandLogo } from "@/components/brand-logo";
+import { figtree, jakarta, yellowtail } from "@/app/(partners)/fonts";
+import { Wordmark } from "@/app/(consumer)/send/look";
+import "@/styles/ebun-paper-page.css";
 
 export const metadata: Metadata = {
   title: "Your SendEbun campaign",
@@ -11,34 +13,37 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#fafaf9",
+  themeColor: "#FFFFFF",
 };
 
 /**
- * The company's workspace. Light and plain, like ops, not the dark
- * recipient theme: an HR manager fills this in at a desk, often with a
- * spreadsheet open beside it, and reads a report from it later. The
- * dark-and-gold moment belongs to the people receiving the gifts.
+ * The company's workspace, in the app's "Same Paper" look (14 Dec 2026):
+ * cream page, white top bar, the same wordmark as the app and the
+ * company front door, so the emailed link feels like the same product.
+ * An HR manager fills this in at a desk, often with a spreadsheet open
+ * beside it, and reads a report from it later.
+ *
+ * Each page sets its own width: the campaign setup uses the whole screen
+ * (steps, the step, and a preview), the rest stay narrow.
  */
 export default function CompanyLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="min-h-dvh bg-stone-50 text-sm text-zinc-900">
-      {/* Dark bar: the logo is drawn for dark surfaces. */}
-      <header className="bg-zinc-950">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-5 py-3">
+    <div className={`ebun-paper-page min-h-dvh text-sm ${jakarta.variable} ${figtree.variable} ${yellowtail.variable}`}>
+      <header className="border-b-[1.5px] border-[#DCE5DE] bg-white">
+        <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-4 px-5 py-3 lg:px-10">
           {/* To the front door. Safe to leave: the company's link lives in a cookie, so /company brings them straight back. */}
-          <BrandLogo size="sm" href="/" />
-          <nav aria-label="SendEbun" className="flex items-center gap-4 text-xs">
-            <Link href="/business" className="text-zinc-200 underline-offset-4 hover:underline">
+          <Wordmark href="/" />
+          <nav aria-label="SendEbun" className="flex items-center gap-5 text-[14px] font-bold">
+            <Link href="/business" className="min-h-11 content-center underline-offset-4 hover:underline">
               Company account
             </Link>
-            <Link href="/send" className="text-zinc-200 underline-offset-4 hover:underline">
+            <Link href="/send" className="hidden min-h-11 content-center underline-offset-4 hover:underline sm:block">
               Send a personal gift
             </Link>
           </nav>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-4xl px-5 py-8">{children}</main>
+      <main className="w-full px-5 py-8 lg:px-10">{children}</main>
     </div>
   );
 }
