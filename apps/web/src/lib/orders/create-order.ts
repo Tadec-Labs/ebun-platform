@@ -77,16 +77,23 @@ export async function createOrder(
   }
 
   if (!res.ok) {
-    let message = `Something went wrong (${res.status}). Please try again.`;
+    let message =
+      res.status >= 500
+        ? "Something went wrong on our side. Nothing was charged. Please try again in a moment."
+        : "Something in the gift details needs a fix. Go back, check their name and WhatsApp number, then try again.";
     try {
       const body: unknown = await res.json();
       if (body && typeof body === "object" && "message" in body) {
         const m = (body as { message: unknown }).message;
-        if (typeof m === "string") message = m;
-        else if (Array.isArray(m)) message = m.filter((x) => typeof x === "string").join(" ");
+        const text =
+          typeof m === "string" ? m : Array.isArray(m) ? m.filter((x) => typeof x === "string").join(" ") : "";
+        // The API's own sentences ("This gift is sold out") are shown as
+        // they are. Validation output meant for developers (field names,
+        // "must match /regex/") never reaches a sender.
+        if (text && isPlainSentence(text)) message = text;
       }
     } catch {
-      // Response wasn't JSON — keep the generic message.
+      // Response wasn't JSON — keep the plain message.
     }
     throw new CreateOrderError(message, res.status);
   }
@@ -103,4 +110,12 @@ function toFormData(payload: CreateOrderPayload, recording: OrderRecording): For
   const extension = recording.blob.type.includes("mp4") ? "mp4" : recording.blob.type.includes("ogg") ? "ogg" : "webm";
   form.set("media", recording.blob, `message.${extension}`);
   return form;
+}
+
+/** True for a sentence written for people, false for developer output. */
+function isPlainSentence(text: string): boolean {
+  if (text.length > 220) return false;
+  if (/\b[a-z]+[A-Z][A-Za-z]*\b/.test(text)) return false; // camelCase field names
+  if (/must (match|be|not|contain)|should not|regular expression|\bproperty\b|\{|\}|\/\^/i.test(text)) return false;
+  return true;
 }

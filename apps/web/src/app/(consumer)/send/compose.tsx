@@ -146,7 +146,7 @@ export function Compose({
         type="button"
         onClick={onChangeGift}
         className="mb-6 flex w-full items-center gap-3 rounded-full py-2 pr-5 pl-2 text-left"
-        style={{ background: "var(--panel-raised)" }}
+        style={{ background: "var(--panel)", boxShadow: "0 0 0 1.5px var(--border)" }}
       >
         <GiftArt item={gift} className="size-12 shrink-0 rounded-full" />
         <span className="min-w-0 flex-1">
@@ -198,21 +198,21 @@ export function Compose({
           className="mb-6 flex w-full items-center gap-3 rounded-[22px] border-2 p-4 text-left transition-colors"
           style={{
             borderColor: groupMode ? "var(--gold)" : "var(--border)",
-            background: groupMode ? "var(--gold-glow)" : "transparent",
+            background: groupMode ? "var(--gold-glow)" : "var(--panel)",
           }}
         >
           <span
             aria-hidden="true"
             className="relative h-5 w-9 flex-shrink-0 rounded-full transition-colors"
-            style={{ background: groupMode ? "var(--gold)" : "var(--panel-raised)" }}
+            style={{ background: groupMode ? "var(--gold)" : "var(--border-strong)" }}
           >
             <span
               className="absolute top-0.5 h-4 w-4 rounded-full transition-all"
-              style={{ left: groupMode ? "18px" : "2px", background: "var(--cream)" }}
+              style={{ left: groupMode ? "18px" : "2px", background: "#FFFFFF", boxShadow: "0 1px 2px rgba(3,30,20,0.3)" }}
             />
           </span>
           <span className="min-w-0">
-            <span className="block text-sm" style={{ color: "var(--cream)" }}>
+            <span className="block text-sm font-bold" style={{ color: "var(--cream)" }}>
               Chip in with friends
             </span>
             <span className="block text-xs" style={{ color: "var(--cream-dim)" }}>
@@ -222,7 +222,7 @@ export function Compose({
         </button>
       )}
 
-      <h1 className="font-display pb-4 text-[38px] leading-none" style={{ color: "var(--cream)" }}>
+      <h1 className="font-display pb-4 text-[38px] leading-[1.05]" style={{ color: "var(--cream)" }}>
         Who&rsquo;s it <em>for?</em>
       </h1>
 
@@ -244,7 +244,7 @@ export function Compose({
               touchedPhone &&
               draft.recipientPhone.trim().length > 0 &&
               !phoneIsValid
-                ? "Check the number, e.g. 0803 123 4567"
+                ? "Check the number. It should look like 0803 123 4567."
                 : undefined
             }
           >
@@ -353,10 +353,10 @@ export function Compose({
         />
 
         <section className="flex flex-col gap-4">
-          <h2 className="font-display text-[28px] leading-none" style={{ color: "var(--cream)" }}>
-            Say it your way
+          <h2 className="font-display text-[26px] leading-[1.1]" style={{ color: "var(--cream)" }}>
+            {allowRecordings ? "Personalize it by voice or video" : "Add your message"}
           </h2>
-          <div className="flex gap-1 rounded-full p-1" style={{ background: "var(--panel-raised)" }}>
+          <div className="flex gap-1 rounded-full p-1" style={{ background: "var(--panel)", boxShadow: "0 0 0 1.5px var(--border)" }}>
             <Tab
               label="Write"
               active={draft.messageType === "text"}
@@ -431,7 +431,7 @@ export function Compose({
         */}
         {allowScheduling && (
         <section className="flex flex-col gap-3">
-          <div className="flex gap-1 rounded-full p-1" style={{ background: "var(--panel-raised)" }}>
+          <div className="flex gap-1 rounded-full p-1" style={{ background: "var(--panel)", boxShadow: "0 0 0 1.5px var(--border)" }}>
             <Tab
               label="Send now"
               active={draft.sendTiming === "now"}
@@ -449,11 +449,11 @@ export function Compose({
                 type="datetime-local"
                 value={draft.scheduledFor}
                 onChange={(e) => set("scheduledFor", e.target.value)}
-                className="w-full border bg-transparent p-3 text-sm outline-none"
+                className="w-full rounded-[14px] border-[1.5px] bg-white p-3 text-base outline-none"
                 style={{
                   borderColor: "var(--border-strong)",
                   color: "var(--cream)",
-                  colorScheme: "dark",
+                  colorScheme: "light",
                 }}
               />
               <p
@@ -489,12 +489,18 @@ export function Compose({
           </button>
           {!readyForPayment && (
             <p
-              className="mt-2 text-center text-[11px] leading-relaxed"
-              style={{ color: "var(--cream-faint)" }}
+              className="mt-2 text-center text-[12.5px] leading-relaxed"
+              style={{ color: "var(--cream-dim)" }}
             >
               {!canContinue
-                ? "Add their name and WhatsApp number to continue."
-                : "Voice and video recording works, but sending one needs media storage that isn't live yet. Switch to Write to continue."}
+                ? draft.recipientName.trim().length === 0
+                  ? "Add their name to continue."
+                  : !phoneIsValid
+                    ? "Add their WhatsApp number to continue."
+                    : "Add their address and area, or let them add it when they open it."
+                : allowRecordings
+                  ? `Record your ${draft.messageType === "video" ? "video" : "voice note"} to continue, or switch to Write.`
+                  : "Switch to Write to continue."}
             </p>
           )}
         </div>
@@ -519,7 +525,7 @@ function Field({
       </span>
       {children}
       {error && (
-        <span className="text-[11px]" style={{ color: "var(--gold-light)" }}>
+        <span role="alert" className="text-[12.5px] font-semibold leading-snug" style={{ color: "var(--error)" }}>
           {error}
         </span>
       )}

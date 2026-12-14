@@ -11,7 +11,7 @@ import { OCCASIONS as OCCASION_LIST, type OccasionId } from "@/lib/occasions";
 
 import { CityBar, CityScreen, ElsewhereNote } from "./city-picker";
 import { Compose, type MessageDraft } from "./compose";
-import { Band, BandHeader, PartyScreen, Stage } from "./look";
+import { AppHeader, Screen, Stage } from "./look";
 import { GiftDetails, RevealPreview, RevealTeaser, SelectionBar } from "./gift-panel";
 import { GiftGrid } from "./gift-picker";
 import { ReviewAndPay } from "./review-and-pay";
@@ -194,6 +194,7 @@ export function SendExperience({
         companiesOpen={companiesOpen}
         eventsOpen={eventsOpen}
         partnersOpen={partnersOpen}
+        recordings={allowRecordings}
         lastCity={lastCity}
         onChoose={(choice) => chooseCity(choice.slug)}
         onElsewhere={() => chooseCity("elsewhere")}
@@ -201,8 +202,8 @@ export function SendExperience({
     );
   }
 
-  // The gift list: the same green band and ivory sheet as the city
-  // screen, so the first step reads as one place.
+  // The gift list: the same paper and header as the city screen, so the
+  // first step reads as one place.
   if (phase === "gift") {
     const nothingThere = city === "elsewhere" && reachable.length === 0;
     // A pick from another city's list (they changed city) no longer counts.
@@ -215,20 +216,18 @@ export function SendExperience({
       setPhase("compose");
     };
     return (
-      <PartyScreen>
-        {/* A slim band: logo, step, their city. The gifts start right under it. */}
-        <Band>
-          <div className="mx-auto w-full max-w-[1328px] px-5 pt-4 pb-2 lg:px-12">
-            {/* Laptops: one row, the city in the middle. Phones: the city on its own line. */}
-            <BandHeader
-              companiesOpen={companiesOpen}
-              middle={<CityBar label={cityName ?? "anywhere in Nigeria"} onChange={() => chooseCity(null)} />}
-            />
-            <div className="pt-3 lg:hidden">
-              <CityBar label={cityName ?? "anywhere in Nigeria"} onChange={() => chooseCity(null)} />
-            </div>
+      <Screen>
+        {/* A slim header: logo, step, their city. The gifts start right under it. */}
+        <div className="mx-auto w-full max-w-[1328px] px-5 pt-4 pb-1 lg:px-12 lg:pt-6">
+          {/* Laptops: one row, the city in the middle. Phones: the city on its own line. */}
+          <AppHeader
+            companiesOpen={companiesOpen}
+            middle={<CityBar label={cityName ?? "anywhere in Nigeria"} onChange={() => chooseCity(null)} />}
+          />
+          <div className="pt-3 lg:hidden">
+            <CityBar label={cityName ?? "anywhere in Nigeria"} onChange={() => chooseCity(null)} />
           </div>
-        </Band>
+        </div>
         <Stage labelledBy="gifts-heading" innerClassName="max-w-[1280px]">
           {/* Laptops: grid on the left, the decision on the right, kept in view. */}
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-10 xl:grid-cols-[minmax(0,1fr)_400px]">
@@ -271,20 +270,18 @@ export function SendExperience({
           </div>
         </Stage>
         <SelectionBar item={pick} onContinue={() => pick && continueWith(pick)} />
-      </PartyScreen>
+      </Screen>
     );
   }
 
-  // Message and pay: the same amber band as step 1, so the journey
+  // Message and pay: the same paper and header as step 1, so the journey
   // reads as one place. The form stays phone-width on every screen,
   // where a form reads best.
   return (
-    <PartyScreen>
-      <Band>
-        <div className="mx-auto w-full max-w-[1328px] px-5 pt-4 pb-2 lg:px-12">
-          <BandHeader companiesOpen={false} step={phase === "pay" ? 3 : 2} confirmLeave />
-        </div>
-      </Band>
+    <Screen>
+      <div className="mx-auto w-full max-w-[1328px] px-5 pt-4 pb-1 lg:px-12 lg:pt-6">
+        <AppHeader companiesOpen={false} step={phase === "pay" ? 3 : 2} confirmLeave />
+      </div>
       <Stage innerClassName="max-w-[440px] md:max-w-[480px]">
       {phase === "compose" && draft.gift && (
         <Compose
@@ -321,6 +318,6 @@ export function SendExperience({
       )}
 
       </Stage>
-    </PartyScreen>
+    </Screen>
   );
 }

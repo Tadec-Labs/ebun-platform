@@ -12,7 +12,7 @@ import { GiftMark } from "@/components/icons";
 import { formatNaira } from "@/lib/format-money";
 import { availableIn, type GiftCatalogItem } from "@/lib/gifts/types";
 import { GiftStack } from "./gift-stack";
-import { AMBER, CARD, CARD_INK, CARD_MUTED, FOREST, LINE, MINT, NIGHT, SUN, TILE } from "./look";
+import { ACCENT, CARD, CARD_INK, FOREST, LINE, MUTED, ON_FOREST_MUTED, PAPER } from "./look";
 
 type Category = GiftCatalogItem["category"];
 
@@ -27,6 +27,26 @@ const MOMENT_HEADING: Record<Occasion, string> = {
   get_well: "To help them feel better",
   new_baby: "For the new baby",
   festive: "For the season",
+};
+
+/**
+ * Gift types in the order SendEbun leads with: the kind of gift first,
+ * treats and dining last (Theo, Dec 2026: never food-first). Also the
+ * default order of the list, after moments and featured picks.
+ */
+const TYPE_ORDER: Category[] = ["experiences", "pamper", "hampers", "flowers", "treats", "dine", "utility"];
+const TYPE_LABEL: Record<Category, string> = {
+  experiences: "Experiences",
+  pamper: "Pampering",
+  hampers: "Gift packages",
+  flowers: "Flowers & keepsakes",
+  treats: "Treats",
+  dine: "Dining",
+  utility: "Top-ups",
+};
+const typeRank = (c: Category) => {
+  const i = TYPE_ORDER.indexOf(c);
+  return i === -1 ? TYPE_ORDER.length : i;
 };
 
 /** The one price filter: a quick "small treat" cut, in kobo. */
@@ -80,9 +100,19 @@ export function GiftGrid({
   interlude?: ReactNode;
 }) {
   const [smallOnly, setSmallOnly] = useState(false);
+  /** One gift type, or every type. Filters; the moments only reorder. */
+  const [type, setType] = useState<Category | null>(null);
   /** Phones only: the swipeable stack (default) or the full grid. */
   const [phoneView, setPhoneView] = useState<"stack" | "grid">("stack");
   const stacked = phoneView === "stack";
+
+  // Only types something is on sale in, in SendEbun's order. A type
+  // filter only appears when there is more than one type to choose from.
+  const types = useMemo(
+    () => TYPE_ORDER.filter((c) => catalog.some((item) => item.category === c)),
+    [catalog],
+  );
+  const activeType = type && types.includes(type) ? type : null;
 
   // Only moments some gift is tagged for; fixed order from the shared list.
   const moments = useMemo(
@@ -93,31 +123,36 @@ export function GiftGrid({
   const canSplitByPrice =
     catalog.some((item) => item.totalPrice <= SMALL_BUDGET) && catalog.some((item) => item.totalPrice > SMALL_BUDGET);
 
-  // Reorder by moment (matches first, featured first within each group), then filter by price.
+  // Reorder by moment (matches first, featured first within each group),
+  // then by gift type in SendEbun's order; then filter by type and price.
   const shown = useMemo(() => {
     const score = (item: GiftCatalogItem) =>
       (moment && item.occasions?.includes(moment) ? 2 : 0) + (item.featured ? 1 : 0);
     return catalog
       .map((item, i) => ({ item, i }))
-      .sort((a, b) => score(b.item) - score(a.item) || a.i - b.i)
+      .sort(
+        (a, b) =>
+          score(b.item) - score(a.item) || typeRank(a.item.category) - typeRank(b.item.category) || a.i - b.i,
+      )
       .map((x) => x.item)
+      .filter((item) => !activeType || item.category === activeType)
       .filter((item) => !smallOnly || item.totalPrice <= SMALL_BUDGET);
-  }, [catalog, moment, smallOnly]);
+  }, [catalog, moment, smallOnly, activeType]);
 
   return (
     <section aria-labelledby="gifts-heading" className="flex flex-col">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
         <h1
           id="gifts-heading"
-          className="font-display text-[38px] leading-none md:text-[48px]"
+          className="font-display text-[36px] leading-[1.05] md:text-[48px]"
         >
           {title ?? (moment ? MOMENT_HEADING[moment] : <>Make their <em>day</em></>)}
         </h1>
         {catalog.length > 0 && !title && (
           <div className="flex items-center gap-3 pt-2 md:pt-0">
-            <p className="text-[13px] font-bold" style={{ color: MINT }}>
+            <p className="text-[13px] font-semibold" style={{ color: MUTED }}>
               {catalog.length} {catalog.length === 1 ? "gift" : "gifts"}
-              {cityName ? ` in ${cityName}` : ""} &middot; prices include delivery
+              {cityName ? ` in ${cityName}` : ""} &middot; prices are all-in
             </p>
             {/* The one real filter sits apart from the moments, which only reorder. */}
             {canSplitByPrice && (
@@ -131,14 +166,34 @@ export function GiftGrid({
 
       {notice && <div className="mt-5">{notice}</div>}
 
+      {types.length > 1 && !title && (
+        <div
+          role="group"
+          aria-label="What kind of gift?"
+          className="-mx-5 mt-5 flex items-center gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0"
+        >
+          <Chip big active={activeType === null} onClick={() => setType(null)}>
+            All gifts
+          </Chip>
+          {types.map((c) => (
+            <Chip big key={c} active={activeType === c} onClick={() => setType(activeType === c ? null : c)}>
+              {TYPE_LABEL[c]}
+            </Chip>
+          ))}
+        </div>
+      )}
+
       {moments.length > 0 && !title && (
         <div
           role="group"
           aria-label="What's the moment?"
-          className="-mx-5 mt-4 flex items-center gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0"
+          className="-mx-5 mt-2.5 flex items-center gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0"
         >
+          <span className="shrink-0 text-[13px] font-semibold" style={{ color: MUTED }}>
+            For
+          </span>
           <Chip active={moment === null} onClick={() => onMoment(null)}>
-            Anything
+            Any moment
           </Chip>
           {moments.map((item) => (
             <Chip key={item} active={moment === item} onClick={() => onMoment(moment === item ? null : item)}>
@@ -152,8 +207,8 @@ export function GiftGrid({
         <button
           type="button"
           onClick={() => setPhoneView(stacked ? "grid" : "stack")}
-          className="mt-3 self-end text-sm font-bold underline underline-offset-4 md:hidden"
-          style={{ color: SUN }}
+          className="mt-3 min-h-9 self-end text-sm font-bold underline underline-offset-4 md:hidden"
+          style={{ color: FOREST }}
         >
           {stacked ? `See all ${shown.length}` : "Swipe through them"}
         </button>
@@ -162,13 +217,13 @@ export function GiftGrid({
       {stacked && shown.length > 0 && (
         <div className="mt-6 md:hidden">
           {/* Remounted when the order changes, so a new moment starts from its first gift. */}
-          <GiftStack key={`${moment ?? "any"}-${smallOnly}`} items={shown} city={city} selectedId={selectedId} onSelect={onSelect} />
+          <GiftStack key={`${moment ?? "any"}-${activeType ?? "all"}-${smallOnly}`} items={shown} city={city} selectedId={selectedId} onSelect={onSelect} />
           {interlude && <div className="mt-8">{interlude}</div>}
         </div>
       )}
 
       {catalog.length === 0 ? (
-        title ? null : <p className="mt-6 rounded-3xl border p-6 text-center text-sm leading-relaxed" style={{ borderColor: LINE, color: MINT }}>
+        title ? null : <p className="mt-6 rounded-[22px] border p-6 text-center text-sm leading-relaxed" style={{ borderColor: LINE, background: CARD, color: MUTED }}>
           {/* Two different problems, two different fixes: nothing on sale vs. a failed load. */}
           {catalogReachable
             ? cityName
@@ -177,9 +232,9 @@ export function GiftGrid({
             : "The gift list didn't load. Check your connection and reload the page."}
         </p>
       ) : shown.length === 0 && smallOnly ? (
-        <p className="mt-6 rounded-3xl border p-6 text-center text-sm" style={{ borderColor: LINE, color: MINT }}>
-          Nothing under {formatNaira(SMALL_BUDGET)} for this yet.{" "}
-          <button type="button" onClick={() => setSmallOnly(false)} className="font-bold underline underline-offset-4" style={{ color: SUN }}>
+        <p className="mt-6 rounded-[22px] border p-6 text-center text-sm" style={{ borderColor: LINE, background: CARD, color: MUTED }}>
+          Nothing under {formatNaira(SMALL_BUDGET)} {activeType ? `in ${TYPE_LABEL[activeType]} ` : ""}yet.{" "}
+          <button type="button" onClick={() => setSmallOnly(false)} className="font-bold underline underline-offset-4" style={{ color: FOREST }}>
             Show every price
           </button>
         </p>
@@ -207,16 +262,30 @@ export function GiftGrid({
   );
 }
 
-function Chip({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) {
+function Chip({
+  active,
+  big = false,
+  children,
+  onClick,
+}: {
+  active: boolean;
+  /** Gift types: the bigger, first row. Moments are the smaller second row. */
+  big?: boolean;
+  children: React.ReactNode;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className="min-h-11 shrink-0 rounded-full px-4 text-sm font-bold whitespace-nowrap transition-colors"
+      className={`shrink-0 rounded-full whitespace-nowrap transition-colors ${
+        big ? "font-display min-h-11 px-4 text-[14px] tracking-[-0.01em]" : "min-h-9 px-3.5 text-[13px] font-bold"
+      }`}
       style={{
-        background: active ? AMBER : TILE,
-        color: active ? FOREST : "#FFFFFF",
+        background: active ? FOREST : CARD,
+        color: active ? "#FFFFFF" : FOREST,
+        boxShadow: active ? undefined : `inset 0 0 0 1.5px ${LINE}`,
       }}
     >
       {children}
@@ -235,7 +304,7 @@ function GiftCard({
   selected: boolean;
   onSelect: () => void;
 }) {
-  // The picked gift turns forest green with an amber ring, and its
+  // The picked gift turns forest green with a mint ring, and its
   // picture grows: the one loud thing on the screen.
   return (
     <button
@@ -246,7 +315,9 @@ function GiftCard({
       style={{
         background: selected ? FOREST : CARD,
         color: selected ? "#FFFFFF" : CARD_INK,
-        boxShadow: selected ? `0 0 0 4px ${AMBER}, 0 18px 34px rgba(0,0,0,0.35)` : undefined,
+        boxShadow: selected
+          ? `0 0 0 4px ${ACCENT}, 0 18px 34px rgba(3,30,20,0.18)`
+          : `0 0 0 1.5px ${LINE}, 0 8px 20px rgba(3,30,20,0.05)`,
         transform: selected ? "scale(1.04)" : undefined,
       }}
     >
@@ -255,17 +326,17 @@ function GiftCard({
         className={`absolute left-1/2 -translate-x-1/2 rounded-full border-[5px] transition-all duration-300 ${
           selected ? "-top-10 size-[124px] sm:size-[136px]" : "-top-7 size-[100px] sm:size-[112px]"
         }`}
-        ring={selected ? "#FFFFFF" : NIGHT}
+        ring={selected ? "#FFFFFF" : PAPER}
       />
       <span className="font-display line-clamp-2 text-[19px] leading-[1.05] sm:text-[21px]">{item.name}</span>
-      <span className="mt-1 line-clamp-1 text-xs" style={{ color: selected ? MINT : CARD_MUTED }}>
+      <span className="mt-1 line-clamp-1 text-xs" style={{ color: selected ? ON_FOREST_MUTED : MUTED }}>
         {makerLabel(item, city)} · {kindLabel(item)}
       </span>
       <span className="mt-auto flex flex-wrap items-baseline justify-center gap-x-1.5 pt-2">
-        <strong className="text-base" style={{ color: selected ? AMBER : CARD_INK }}>
+        <strong className="text-base" style={{ color: selected ? ACCENT : CARD_INK }}>
           {formatNaira(item.totalPrice)}
         </strong>
-        <span className="text-[11px]" style={{ color: selected ? MINT : CARD_MUTED }}>
+        <span className="text-[11px]" style={{ color: selected ? ON_FOREST_MUTED : MUTED }}>
           {item.deliveryFee > 0 ? "incl. delivery" : "all-in"}
         </span>
       </span>
@@ -371,7 +442,7 @@ export function GiftArt({
       aria-hidden="true"
       className={`flex items-center justify-center overflow-hidden ${className.includes("absolute") ? "" : "relative"} ${className}`}
       style={{
-        background: `radial-gradient(circle at ${GLOW_POSITION[item.category]}, rgba(249, 166, 2, 0.28), transparent 65%), var(--panel-raised)`,
+        background: `radial-gradient(circle at ${GLOW_POSITION[item.category]}, rgba(126, 227, 160, 0.45), transparent 65%), var(--panel-raised)`,
         borderColor: ring,
       }}
     >

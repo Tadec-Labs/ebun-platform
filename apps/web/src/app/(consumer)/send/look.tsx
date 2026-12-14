@@ -1,92 +1,85 @@
 "use client";
 
 import Link from "next/link";
-import { useId, type ReactNode } from "react";
-import { BrandLogo } from "@/components/brand-logo";
+import type { ReactNode } from "react";
 
 /*
- * The send flow's look, "Party after dark" in the logo's colours: an
- * amber band across the top that drips into a deep forest night, white
- * gift cards that break out of their frames, and chunky rounded
- * headings (Baloo 2, see the consumer layout).
+ * The send flow's look, "Same Paper" (chosen 14 Dec 2026): the website's
+ * cream paper and deep forest type carried into the app, so the site,
+ * the partner sign-up and the app read as one product. One headline and
+ * one forest button per screen; colour comes from pastel tiles and the
+ * gift stickers, never from big blocks.
  *
- * Literal hex here for the pieces that sit on amber or on white cards,
- * where the theme's night roles don't apply. Every text pairing is WCAG
- * AA or better: forest on amber 5.7:1, ink on white 15:1, muted on
- * white 5.9:1, mint on night 12:1.
+ * Contrast (all WCAG AA or better): forest on cream 10.1:1, forest on
+ * white 10.6:1, MUTED on cream 4.9:1, white on forest 10.6:1, forest on
+ * ACCENT (mint) 7.6:1.
  */
-export const NIGHT = "#022A1B";
-export const TILE = "#0B5A3A";
-export const AMBER = "#F9A602";
-export const SUN = "#FFD36B";
+export const PAPER = "#FCFAF4";
 export const FOREST = "#03432A";
-export const MINT = "#DCF0E3";
+export const FOREST_DARK = "#022E1D";
+export const MUTED = "#5A7A6C";
+export const LINE = "#DCE5DE";
 export const CARD = "#FFFFFF";
-export const CARD_INK = "#14281D";
-export const CARD_MUTED = "#4A6B58";
-export const LINE = "rgba(220, 240, 227, 0.18)";
+export const CARD_INK = "#03432A";
+/** Mint: selected states and ticks, always with forest on it. */
+export const ACCENT = "#7EE3A0";
+/** Light text on the forest (selected) card. */
+export const ON_FOREST_MUTED = "#CDEBD8";
+export const PASTEL = {
+  pink: "#FBD9E1",
+  lilac: "#E4DBFB",
+  blue: "#D9EAFB",
+  peach: "#FFE3C9",
+  mint: "#DDF3E2",
+  butter: "#FFF0C2",
+} as const;
+/** The website's amber: tiny accents only (the logo's "ebun"). */
+export const AMBER = "#F9A602";
 
 /**
- * Full-bleed night page. The theme wrapper pads for the notch and home
- * bar; this bleeds through that padding so the amber runs to the top
- * edge on phones.
+ * The whole page. The send layout already runs the cream under the notch
+ * and the home bar (see send/layout.tsx); this is the column inside it.
  */
-export function PartyScreen({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function Screen({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div
-      className={`flex min-h-dvh flex-col ${className}`}
-      style={{
-        background: NIGHT,
-        color: "#FFFFFF",
-        marginTop: "calc(-1 * env(safe-area-inset-top, 0px))",
-        paddingTop: "env(safe-area-inset-top, 0px)",
-        marginBottom: "calc(-1 * env(safe-area-inset-bottom, 0px))",
-      }}
-    >
+    <div className={`flex min-h-dvh flex-col ${className}`} style={{ background: PAPER, color: FOREST }}>
       {children}
     </div>
   );
 }
 
+/** The website's wordmark: "send" in white, "ebun" in amber, on a forest chip. */
+export function Wordmark({ href = "/" }: { href?: string | null }) {
+  const chip = (
+    <span
+      className="font-display inline-flex items-center rounded-[10px] px-[10px] pt-[6px] pb-[7px] text-[16px] leading-none tracking-[-0.04em]"
+      style={{ background: FOREST, color: "#FFFFFF" }}
+    >
+      send<span style={{ color: AMBER }}>ebun</span>
+    </span>
+  );
+  if (!href) return chip;
+  return (
+    <Link
+      href={href}
+      aria-label={href.startsWith("http") ? "SendEbun website" : "SendEbun home"}
+      className="inline-flex min-h-11 items-center"
+    >
+      {chip}
+    </Link>
+  );
+}
+
 /**
- * The amber band. Its bottom edge drips (an SVG pattern, so it tiles at
- * any width without stretching the drips into ovals).
+ * The top row on every send screen: the wordmark, then either the
+ * Personal / For business switch (the first screen) or the step.
  */
-export function Band({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <div className="relative" style={{ color: FOREST }}>
-      <div className={className} style={{ background: AMBER, paddingTop: "env(safe-area-inset-top, 0px)" }}>
-        {children}
-      </div>
-      <Drips />
-    </div>
-  );
-}
-
-function Drips() {
-  // useId gives ":r1:"-style ids; colons break url(#…) references.
-  const id = `drips-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  return (
-    <svg aria-hidden="true" className="pointer-events-none block h-9 w-full" preserveAspectRatio="none">
-      <defs>
-        <pattern id={id} width="138" height="36" patternUnits="userSpaceOnUse">
-          <rect width="138" height="10" fill={AMBER} />
-          <path d="M14 9 V22 A9 9 0 0 0 32 22 V9 Z" fill={AMBER} />
-          <path d="M60 9 V14 A7 7 0 0 0 74 14 V9 Z" fill={AMBER} />
-          <path d="M102 9 V27 A8 8 0 0 0 118 27 V9 Z" fill={AMBER} />
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill={`url(#${id})`} />
-    </svg>
-  );
-}
-
-/** Logo, "For companies" and the step, in forest green on the amber band. */
-export function BandHeader({
+export function AppHeader({
   companiesOpen,
   logoHref = "/",
   middle,
   step = 1,
+  showSwitch = false,
   confirmLeave = false,
 }: {
   companiesOpen: boolean;
@@ -95,11 +88,13 @@ export function BandHeader({
   middle?: ReactNode;
   /** Which of the three steps this is: gift, message, pay. */
   step?: 1 | 2 | 3;
+  /** The front door shows Personal / For business instead of the step. */
+  showSwitch?: boolean;
   /** Past step 1 the logo asks first, so a stray tap can't throw away a draft. */
   confirmLeave?: boolean;
 }) {
   return (
-    <header className="flex items-center justify-between gap-3">
+    <header className="flex min-h-11 items-center justify-between gap-3">
       <span
         onClickCapture={
           confirmLeave
@@ -109,37 +104,69 @@ export function BandHeader({
             : undefined
         }
       >
-        <BrandLogo size="sm" href={logoHref} onAmber />
+        <Wordmark href={logoHref} />
       </span>
       {middle && <div className="hidden lg:block">{middle}</div>}
-      <div className="flex items-center gap-3 text-sm font-bold whitespace-nowrap" style={{ color: FOREST }}>
-        {companiesOpen && (
-          <Link href="/company/start" className="underline-offset-4 hover:underline">
-            For companies
-          </Link>
-        )}
+      {showSwitch ? (
+        companiesOpen ? <AudienceSwitch /> : null
+      ) : (
         <StepDots step={step} />
-      </div>
+      )}
     </header>
+  );
+}
+
+/**
+ * Personal / For business, as on the website. "Personal" is where they
+ * are; "For business" is a link to the company sign-up, styled as the
+ * other half of the switch.
+ */
+export function AudienceSwitch() {
+  return (
+    <nav
+      aria-label="Who are you sending for?"
+      className="inline-flex gap-0.5 rounded-full p-1"
+      style={{ background: CARD, boxShadow: `0 0 0 1.5px ${LINE}` }}
+    >
+      <span
+        aria-current="page"
+        className="font-display inline-flex h-9 items-center rounded-full px-3.5 text-[13px] tracking-[-0.01em]"
+        style={{ background: FOREST, color: "#FFFFFF" }}
+      >
+        Personal
+      </span>
+      <Link
+        href="/company/start"
+        className="font-display inline-flex h-9 items-center rounded-full px-3.5 text-[13px] tracking-[-0.01em] hover:underline"
+        style={{ color: "#2E5A47" }}
+      >
+        For business
+      </Link>
+    </nav>
   );
 }
 
 /** Three short bars: pick a gift, the message, then pay. */
 export function StepDots({ step }: { step: 1 | 2 | 3 }) {
   return (
-    <span role="img" aria-label={`Step ${step} of 3`} className="flex w-20 gap-1.5">
-      {[1, 2, 3].map((n) => (
-        <span
-          key={n}
-          className="h-1.5 flex-1 rounded-full"
-          style={{ background: n <= step ? FOREST : "rgba(3, 67, 42, 0.25)" }}
-        />
-      ))}
+    <span className="flex items-center gap-2.5">
+      <span className="text-[13px] font-semibold" style={{ color: MUTED }}>
+        Step {step} of 3
+      </span>
+      <span aria-hidden="true" className="flex w-16 gap-1">
+        {[1, 2, 3].map((n) => (
+          <span
+            key={n}
+            className="h-1.5 flex-1 rounded-full"
+            style={{ background: n <= step ? FOREST : "rgba(3, 67, 42, 0.16)" }}
+          />
+        ))}
+      </span>
     </span>
   );
 }
 
-/** The night area under the band, where the choices and forms live. */
+/** The area under the header, where the choices and forms live. */
 export function Stage({
   children,
   labelledBy,
@@ -162,40 +189,15 @@ export function Stage({
   );
 }
 
-/** A forest pill on the band: "Akure · Change". */
-export function BandPill({ children }: { children: ReactNode }) {
+/** A white pill with a hairline: "Abuja · Change". */
+export function Pill({ children }: { children: ReactNode }) {
   return (
     <span
-      className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold"
-      style={{ background: FOREST, color: "#FFFFFF" }}
+      className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold"
+      style={{ background: CARD, color: FOREST, boxShadow: `0 0 0 1.5px ${LINE}` }}
     >
       {children}
     </span>
-  );
-}
-
-/**
- * The open gift box with the lid flaps up, drawn rather than
- * photographed. Pure SVG: no image request, sharp at any size.
- */
-export function GiftBox({ className = "" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 300 190" aria-hidden="true" className={className}>
-      <path d="M30 70 L270 70 L254 186 L46 186 Z" fill={AMBER} />
-      <path d="M30 70 L270 70 L265 84 L35 84 Z" fill="#C98500" />
-      <path d="M139 70 L161 70 L159 186 L141 186 Z" fill={FOREST} />
-      <path d="M30 70 L4 34 L128 50 L150 70 Z" fill={SUN} />
-      <path d="M270 70 L296 34 L172 50 L150 70 Z" fill={SUN} />
-    </svg>
-  );
-}
-
-/** A four-point sparkle for the confetti around the box. */
-export function Sparkle({ className = "", color = SUN }: { className?: string; color?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
-      <path d="M12 1 L14.6 9.4 L23 12 L14.6 14.6 L12 23 L9.4 14.6 L1 12 L9.4 9.4 Z" fill={color} />
-    </svg>
   );
 }
 
@@ -214,5 +216,24 @@ export function Arrow({ color }: { color: string }) {
     >
       <path d="M5 12h14M13 6l6 6-6 6" />
     </svg>
+  );
+}
+
+export function Chevron({ color = FOREST }: { color?: string }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+      <path d="M9 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+/** A mint tick, for the short promises under a choice. */
+export function Tick() {
+  return (
+    <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full" style={{ background: ACCENT }}>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={FOREST} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+    </span>
   );
 }

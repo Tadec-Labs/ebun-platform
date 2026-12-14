@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { OtherWays } from "@/components/other-ways";
 import { PolicyLinks } from "@/components/policy-links";
 import { track } from "@/lib/analytics";
 import { matchCity, requestCity, type City } from "@/lib/cities/cities";
 import { readRecent, recentSnapshot } from "@/lib/recent";
-import { LANDING_URL } from "@/lib/site-links";
-import { AMBER, Arrow, Band, BandHeader, BandPill, FOREST, GiftBox, MINT, PartyScreen, Sparkle, Stage, SUN, TILE } from "./look";
+import { becomePartnerUrl, helpUrl, LANDING_URL } from "@/lib/site-links";
+import { ACCENT, AppHeader, Chevron, FOREST, LINE, MUTED, PASTEL, Pill, Screen, Stage, Tick } from "./look";
+
+/** City stickers, in order; the website's own illustrations. */
+const CITY_ART = ["/partners/st-iso.webp", "/partners/st-cake.webp", "/partners/st-topgift.webp", "/partners/st-ribbon.webp"];
+const CITY_TINT = [PASTEL.butter, PASTEL.blue, PASTEL.lilac, PASTEL.peach];
 
 /**
  * "Where are they?" — asked before any gift is shown.
@@ -17,14 +20,14 @@ import { AMBER, Arrow, Band, BandHeader, BandPill, FOREST, GiftBox, MINT, PartyS
  * actually reach that city, so nobody pays for an Akure spa day for
  * someone in Lagos.
  *
- * The amber band and the night below it (see ./look): the question and
- * an open gift box first, then the cities as big amber buttons. From lg
- * (1024px) up the two halves sit side by side, so a laptop doesn't get
- * a 440px strip floating in empty space.
+ * Same Paper (14 Dec 2026): one headline, one line that says what
+ * SendEbun is, the cities as white cards, and the website's stickers for
+ * colour. From lg (1024px) up the question and the art sit beside the
+ * choices, so a laptop doesn't get a 440px strip floating in space.
  *
  * It is also the app's front door ("/" redirects here), so it carries
- * what the old "Who's it for?" launcher did: events and team gifting
- * under "More ways", and "Continue" for things started on this phone.
+ * the Personal / For business switch, events and team gifting under
+ * "More ways", and "Continue" for things started on this phone.
  */
 export function CityScreen({
   cities,
@@ -33,6 +36,7 @@ export function CityScreen({
   companiesOpen,
   eventsOpen = false,
   partnersOpen = false,
+  recordings = false,
   lastCity = null,
   onChoose,
   onElsewhere,
@@ -47,6 +51,8 @@ export function CityScreen({
   /** /events/new is open (EVENTS). */
   eventsOpen?: boolean;
   partnersOpen?: boolean;
+  /** Voice and video messages are on (MEDIA_MESSAGES): the one-line pitch may promise them. */
+  recordings?: boolean;
   /**
    * The city picked last time on this phone. Marked, never pre-selected:
    * the city belongs to whoever receives the gift, and that changes
@@ -57,30 +63,29 @@ export function CityScreen({
   onElsewhere: () => void;
 }) {
   return (
-    <PartyScreen>
+    <Screen>
       {/* The front door's way out is the main site, as the launcher's was. */}
-      <Band className="px-5 pt-4 pb-1 lg:px-12">
-        <div className="mx-auto w-full max-w-[1328px]">
-          <BandHeader companiesOpen={companiesOpen} logoHref={LANDING_URL} />
-        </div>
-      </Band>
+      <div className="mx-auto w-full max-w-[1240px] px-5 pt-4 lg:px-10 lg:pt-6">
+        <AppHeader companiesOpen={companiesOpen} logoHref={LANDING_URL} showSwitch />
+      </div>
 
-      <div className="mx-auto grid w-full max-w-[1328px] grow lg:grid-cols-2 lg:items-center lg:gap-16 lg:px-12">
-        <div className="flex flex-col px-5 lg:px-0">
-          <p className="pt-2 text-[15px] font-bold" style={{ color: SUN }}>
-            Gift like you&rsquo;re there
-          </p>
-          <h1 id="city-heading" className="font-display pt-1 text-[60px] leading-[0.9] lg:text-[96px]">
+      <div className="mx-auto grid w-full max-w-[1240px] grow lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-16 lg:px-10">
+        <div className="flex flex-col px-5 pt-8 lg:px-0 lg:pt-0">
+          <h1 id="city-heading" className="font-display text-[46px] leading-[1.02] lg:text-[84px]">
             Where are <em>they?</em>
           </h1>
-          <BurstArt />
+          <p className="max-w-[460px] pt-3 text-[16px] leading-[1.45] lg:pt-5 lg:text-[20px]" style={{ color: "#2E5A47" }}>
+            Pick a real gift from a checked partner near them,{" "}
+            {recordings ? "personalize it by voice or video" : "add a message from you"}, and they open it on WhatsApp.
+          </p>
+          <StickerArt />
         </div>
 
-        <Stage labelledBy="city-heading" className="lg:px-0" innerClassName="max-w-[440px] lg:max-w-[480px]">
+        <Stage labelledBy="city-heading" className="pt-6 lg:px-0 lg:pt-0" innerClassName="max-w-[460px] lg:max-w-[520px]">
           {failed ? (
-            <div className="flex flex-col items-start gap-4 py-2">
-              <p className="text-[15px] leading-relaxed" style={{ color: MINT }}>
-                We couldn&rsquo;t load the cities we deliver to. Check your connection and try again.
+            <div className="flex flex-col items-start gap-4 rounded-[22px] p-5" style={{ background: "#FFFFFF", boxShadow: `0 0 0 1.5px ${LINE}` }}>
+              <p className="text-[15px] leading-relaxed" style={{ color: "#2E5A47" }}>
+                We couldn&rsquo;t load our cities just now. Check your connection, then try again.
               </p>
               <button
                 type="button"
@@ -92,112 +97,179 @@ export function CityScreen({
               </button>
             </div>
           ) : (
-            <ul className="flex flex-col gap-3">
-              {cities.map((city) => (
-                <li key={city.slug}>
-                  <button
-                    type="button"
-                    onClick={() => onChoose(city)}
-                    className="flex min-h-[72px] w-full items-center gap-3 rounded-full px-6 text-left transition-transform hover:-translate-y-px active:scale-[0.99]"
-                    style={{ background: AMBER, color: FOREST }}
-                  >
-                    <span className="flex min-w-0 grow items-baseline gap-2.5">
-                      <span className="font-display text-[32px] leading-none">{city.name}</span>
-                      {city.state && <span className="text-sm font-bold">{city.state}</span>}
-                      {city.slug === lastCity && (
-                        <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: FOREST, color: "#FFFFFF" }}>
-                          Last time
-                        </span>
-                      )}
-                    </span>
-                    <Arrow color={FOREST} />
-                  </button>
+            <>
+              <p className="pb-3 text-[15px] font-bold">Choose their city</p>
+              <ul className="flex flex-col gap-3">
+                {cities.map((city, i) => (
+                  <li key={city.slug}>
+                    <CityButton
+                      art={CITY_ART[i % CITY_ART.length]}
+                      tint={CITY_TINT[i % CITY_TINT.length]}
+                      title={city.name}
+                      subtitle={city.state}
+                      last={city.slug === lastCity}
+                      onClick={() => onChoose(city)}
+                    />
+                  </li>
+                ))}
+                <li>
+                  <CityButton
+                    art="/send/st-door.webp"
+                    tint={PASTEL.pink}
+                    title="Somewhere else"
+                    subtitle={hasNationwide ? "Airtime, data and power reach anyone in Nigeria" : "Tell us where they are"}
+                    onClick={onElsewhere}
+                  />
                 </li>
-              ))}
-              <li>
-                <button
-                  type="button"
-                  onClick={onElsewhere}
-                  className="flex min-h-14 w-full flex-col items-center justify-center rounded-full border-2 px-6 text-center transition-colors hover:bg-white/5"
-                  style={{ borderColor: MINT, color: "#FFFFFF" }}
-                >
-                  <span className="text-base font-bold">Somewhere else in Nigeria</span>
-                  {hasNationwide && (
-                    <span className="text-xs" style={{ color: MINT }}>
-                      Airtime, data and power reach anyone
-                    </span>
-                  )}
-                </button>
-              </li>
-            </ul>
+              </ul>
+            </>
           )}
 
-          <ul className="flex flex-wrap gap-x-5 gap-y-2 pt-6 text-[13px] font-bold" style={{ color: MINT }}>
-            <li className="flex items-center gap-1.5">
+          <ul className="flex flex-wrap gap-x-5 gap-y-2.5 pt-5 text-[13.5px] font-semibold" style={{ color: "#2E5A47" }}>
+            <li className="flex items-center gap-2">
               <Tick />
-              Delivery included
+              Checked partners
             </li>
-            <li className="flex items-center gap-1.5">
+            <li className="flex items-center gap-2">
               <Tick />
-              They open it on WhatsApp
+              Their own one-time code
+            </li>
+            <li className="flex items-center gap-2">
+              <Tick />
+              Opens on WhatsApp
             </li>
           </ul>
 
           {/* Pushed to the foot on a tall phone, so the choice above is
               all the first glance takes in. */}
-          <div className="mt-auto pt-8">
+          <div className="mt-auto pt-10">
             <ContinueList />
-            <OtherWays companiesOpen={companiesOpen} eventsOpen={eventsOpen} partnersOpen={partnersOpen} />
-            <PolicyLinks className="pt-6" />
+            <MoreWays companiesOpen={companiesOpen} eventsOpen={eventsOpen} partnersOpen={partnersOpen} />
+            <PolicyLinks className="pt-8" />
           </div>
         </Stage>
       </div>
-    </PartyScreen>
+    </Screen>
   );
 }
 
-function Tick() {
+function CityButton({
+  art,
+  tint,
+  title,
+  subtitle,
+  last = false,
+  onClick,
+}: {
+  art: string;
+  tint: string;
+  title: string;
+  subtitle?: string | null;
+  last?: boolean;
+  onClick: () => void;
+}) {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={AMBER} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </svg>
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-[76px] w-full items-center gap-3.5 rounded-[22px] py-3 pr-4 pl-3 text-left transition-transform hover:-translate-y-px active:scale-[0.99]"
+      style={{ background: "#FFFFFF", color: FOREST, boxShadow: `0 0 0 1.5px ${LINE}, 0 6px 18px rgba(3, 30, 20, 0.06)` }}
+    >
+      <span className="flex size-[52px] shrink-0 items-center justify-center rounded-2xl" style={{ background: tint }}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- small static sticker, decorative */}
+        <img src={art} alt="" width={42} height={42} className="size-[42px] object-contain" />
+      </span>
+      <span className="flex min-w-0 grow flex-col">
+        <span className="flex items-center gap-2">
+          <span className="font-display text-[21px] leading-[1.15]">{title}</span>
+          {last && (
+            <span className="rounded-full px-2 py-0.5 text-[11px] font-extrabold" style={{ background: ACCENT, color: FOREST }}>
+              Last time
+            </span>
+          )}
+        </span>
+        {subtitle && (
+          <span className="text-[13.5px] leading-snug font-medium" style={{ color: "#2E5A47" }}>
+            {subtitle}
+          </span>
+        )}
+      </span>
+      <Chevron />
+    </button>
   );
 }
 
 /**
- * Gifts bursting out of an open box: the brand's one illustration on
- * the front door. Drawn shapes, not photos, so it never shows a gift
- * that isn't sold in the city they're about to pick.
+ * The website's stickers, tumbling out: colour and warmth without a
+ * photo of a gift that may not be sold in their city. Decorative.
  */
-function BurstArt() {
+function StickerArt() {
   return (
-    <div aria-hidden="true" className="relative mx-auto my-2 h-[200px] w-[300px] lg:my-8 lg:h-[300px] lg:w-[440px]">
-      <Sparkle className="absolute top-2 left-2 size-7" />
-      <Sparkle className="absolute top-8 right-0 size-5" color={MINT} />
-      <Sparkle className="absolute right-10 bottom-16 size-4" color="#FFFFFF" />
-      <span className="absolute top-24 left-6 size-3 rounded-full" style={{ background: SUN }} />
-      <span className="absolute top-16 right-14 size-2.5 rounded-full" style={{ background: "#FF8FA3" }} />
-      {/* Cake, a ribboned present and a heart, popping out of the box. */}
-      <svg viewBox="0 0 64 64" className="absolute top-0 left-[38%] w-[26%] -rotate-6">
-        <circle cx="32" cy="32" r="31" fill="#FFFFFF" />
-        <rect x="12" y="32" width="40" height="20" rx="5" fill="#FF8FA3" />
-        <rect x="16" y="23" width="32" height="12" rx="4" fill="#FFD6E0" />
-        <rect x="30" y="12" width="4" height="11" rx="2" fill={FOREST} />
-        <path d="M32 6 C36 10 36 13 32 14 C28 13 28 10 32 6Z" fill={AMBER} />
-      </svg>
-      <svg viewBox="0 0 64 64" className="absolute top-[22%] left-[8%] w-[20%] -rotate-12">
-        <circle cx="32" cy="32" r="31" fill="#FFFFFF" />
-        <rect x="14" y="26" width="36" height="26" rx="5" fill={TILE} />
-        <rect x="29" y="26" width="6" height="26" fill={SUN} />
-        <rect x="11" y="20" width="42" height="9" rx="4" fill="#1C7A50" />
-        <path d="M32 20 C24 8 14 12 20 18Z M32 20 C40 8 50 12 44 18Z" fill={SUN} />
-      </svg>
-      <svg viewBox="0 0 64 64" className="absolute top-[18%] right-[6%] w-[20%] rotate-12">
-        <circle cx="32" cy="32" r="31" fill="#FFFFFF" />
-        <path d="M32 50 C14 39 11 28 16 21 C21 15 29 17 32 23 C35 17 43 15 48 21 C53 28 50 39 32 50Z" fill="#FF8FA3" />
-      </svg>
-      <GiftBox className="absolute bottom-0 left-1/2 w-[70%] -translate-x-1/2" />
+    <div aria-hidden="true" className="relative mt-6 hidden h-[340px] w-full max-w-[520px] lg:block">
+      <span className="absolute top-6 left-4 h-[230px] w-[250px] -rotate-6 rounded-[36px]" style={{ background: PASTEL.pink }} />
+      <span className="absolute top-20 right-6 h-[220px] w-[220px] rotate-6 rounded-[36px]" style={{ background: PASTEL.mint }} />
+      {/* eslint-disable-next-line @next/next/no-img-element -- decorative sticker */}
+      <img src="/partners/st-iso.webp" alt="" className="absolute top-0 left-14 h-[260px] w-auto -rotate-3" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- decorative sticker */}
+      <img src="/partners/cut-basket.webp" alt="" className="absolute top-24 right-14 h-[200px] w-auto rotate-6" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- decorative sticker */}
+      <img src="/send/st-voice-gifts.webp" alt="" className="absolute bottom-0 left-[38%] h-[120px] w-auto" />
     </div>
+  );
+}
+
+/**
+ * "More ways": events, company gifts, partners and help, as the
+ * website's pastel tiles. Only what is switched on is shown.
+ */
+function MoreWays({
+  companiesOpen,
+  eventsOpen,
+  partnersOpen,
+}: {
+  companiesOpen: boolean;
+  eventsOpen: boolean;
+  partnersOpen: boolean;
+}) {
+  const tiles: { key: string; title: string; note: string; href: string; external?: boolean; art: string; tint: string }[] = [];
+  if (eventsOpen)
+    tiles.push({ key: "events", title: "Weddings and celebrations", note: "One link for gifts and a live wall", href: "/events/new", art: "/partners/st-ribbon.webp", tint: PASTEL.lilac });
+  if (companiesOpen)
+    tiles.push({ key: "team", title: "Gifts for your team", note: "One list, everyone chooses", href: "/company/start", art: "/partners/cut-basket.webp", tint: PASTEL.peach });
+  tiles.push({
+    key: "partner",
+    title: "Become a partner",
+    note: "Free to join",
+    href: partnersOpen ? "/partners/join" : becomePartnerUrl(),
+    external: !partnersOpen,
+    art: "/partners/st-spa.webp",
+    tint: PASTEL.mint,
+  });
+  tiles.push({ key: "help", title: "Help me choose", note: "Chat with us on WhatsApp", href: helpUrl(), external: true, art: "/send/st-phone.webp", tint: PASTEL.blue });
+
+  return (
+    <nav aria-label="More ways to use SendEbun" className="flex flex-col">
+      <p className="font-display pb-3 text-[15px] tracking-[-0.01em]">More ways to use SendEbun</p>
+      <ul className="grid grid-cols-2 gap-2.5">
+        {tiles.map((t) => (
+          <li key={t.key}>
+            <a
+              href={t.href}
+              {...(t.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+              className="relative flex min-h-[112px] flex-col gap-1 overflow-hidden rounded-[22px] p-3.5 transition-transform hover:-translate-y-px"
+              style={{ background: t.tint, color: FOREST }}
+            >
+              <span className="font-display relative z-10 max-w-[118px] text-[15px] leading-[1.2] tracking-[-0.02em]">{t.title}</span>
+              <span className="relative z-10 max-w-[104px] text-[12px] leading-snug font-medium" style={{ color: "#2E5A47" }}>
+                {t.note}
+              </span>
+              {/* eslint-disable-next-line @next/next/no-img-element -- decorative sticker */}
+              <img src={t.art} alt="" aria-hidden="true" className="absolute -right-1.5 -bottom-2 h-[64px] w-auto object-contain" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
@@ -214,19 +286,17 @@ function ContinueList() {
   const recent = useMemo(() => readRecent(raw), [raw]);
   if (recent.length === 0) return null;
   return (
-    <section aria-label="Continue" className="mt-10 flex flex-col gap-2.5">
-      <p className="text-sm font-bold" style={{ color: SUN }}>
-        Continue
-      </p>
+    <section aria-label="Continue" className="mb-8 flex flex-col gap-2.5">
+      <p className="font-display text-[15px] tracking-[-0.01em]">Continue where you left off</p>
       {recent.map((r) => (
         <Link
           key={r.path}
           href={r.path}
-          className="flex min-h-11 items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-sm font-bold"
-          style={{ background: TILE, color: "#FFFFFF" }}
+          className="flex min-h-12 items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-sm font-bold"
+          style={{ background: "#FFFFFF", color: FOREST, boxShadow: `0 0 0 1.5px ${LINE}` }}
         >
           <span className="truncate">{r.title}</span>
-          <span className="text-[11px]" style={{ color: MINT }}>
+          <span className="text-[12px]" style={{ color: MUTED }}>
             {r.kind === "event" ? "Event" : "Group gift"}
           </span>
         </Link>
@@ -235,19 +305,20 @@ function ContinueList() {
   );
 }
 
-/** The chosen city, small, with a way back. Sits on the amber band above the gifts. */
+/** The chosen city, small, with a way back. Sits under the header above the gifts. */
 export function CityBar({ label, onChange }: { label: string; onChange: () => void }) {
   return (
-    <BandPill>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <Pill>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={FOREST} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
         <circle cx="12" cy="9.5" r="2.5" />
       </svg>
       <span>{label}</span>
-      <button type="button" onClick={onChange} className="min-h-7 underline underline-offset-4" style={{ color: SUN }}>
+      <span aria-hidden="true" style={{ color: LINE }}>|</span>
+      <button type="button" onClick={onChange} className="min-h-9 underline underline-offset-4" style={{ color: "#2E5A47" }}>
         Change
       </button>
-    </BandPill>
+    </Pill>
   );
 }
 
@@ -272,7 +343,7 @@ export function ElsewhereNote({
 
   if (sent) {
     return (
-      <div className="mb-8 rounded-3xl border p-5 text-sm leading-relaxed" style={{ borderColor: "var(--border)", color: "var(--cream-dim)" }}>
+      <div className="mb-8 rounded-[22px] border p-5 text-sm leading-relaxed" style={{ borderColor: "var(--border)", background: "var(--panel)", color: "var(--cream-dim)" }}>
         Thank you. {contact.trim() ? "We'll let you know when we arrive in " : "We've noted "}
         <strong style={{ color: "var(--cream)", fontWeight: 500 }}>{city.trim()}</strong>
         {contact.trim() ? "." : " — it helps us decide where to open next."}
@@ -283,8 +354,8 @@ export function ElsewhereNote({
 
   return (
     <form
-      className="mb-8 flex flex-col gap-3 rounded-3xl border p-5"
-      style={{ borderColor: "var(--border)" }}
+      className="mb-8 flex flex-col gap-3 rounded-[22px] border p-5"
+      style={{ borderColor: "var(--border)", background: "var(--panel)" }}
       onSubmit={async (e) => {
         e.preventDefault();
         if (city.trim().length < 2 || sending) return;
@@ -304,7 +375,7 @@ export function ElsewhereNote({
         {hasNationwide ? " The gifts below reach anyone in Nigeria. " : " "}
         Tell us where they are and we&rsquo;ll let you know when we arrive.
       </p>
-      <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--cream-faint)" }}>
+      <label className="flex flex-col gap-1.5 text-[13px] font-bold" style={{ color: "var(--cream-dim)" }}>
         Their city
         <input
           value={city}
@@ -313,17 +384,17 @@ export function ElsewhereNote({
           required
           autoComplete="address-level2"
           placeholder="e.g. Ibadan"
-          className="rounded-2xl border bg-transparent px-4 py-3 text-base"
+          className="rounded-[14px] border-[1.5px] bg-white px-4 py-3 text-base outline-none focus:border-[#03432A]"
           style={{ borderColor: "var(--border-strong)", color: "var(--cream)" }}
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--cream-faint)" }}>
+      <label className="flex flex-col gap-1.5 text-[13px] font-bold" style={{ color: "var(--cream-dim)" }}>
         Your WhatsApp or email (optional)
         <input
           value={contact}
           onChange={(e) => setContact(e.target.value)}
           maxLength={254}
-          className="rounded-2xl border bg-transparent px-4 py-3 text-base"
+          className="rounded-[14px] border-[1.5px] bg-white px-4 py-3 text-base outline-none focus:border-[#03432A]"
           style={{ borderColor: "var(--border-strong)", color: "var(--cream)" }}
         />
       </label>

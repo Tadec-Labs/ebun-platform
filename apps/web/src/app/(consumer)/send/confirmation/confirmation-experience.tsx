@@ -1,6 +1,5 @@
 "use client";
 
-import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChatGlyph, CheckGlyph, LockGlyph } from "@/components/icons";
@@ -11,6 +10,7 @@ import {
 import { giftMessage, whatsappChatUrl } from "@/lib/whatsapp-share";
 import { PolicyLinks } from "@/components/policy-links";
 import { track } from "@/lib/analytics";
+import { Wordmark } from "../look";
 
 // The webhook that actually confirms payment is asynchronous — usually a
 // couple of seconds behind the redirect, occasionally much longer. Poll
@@ -96,7 +96,7 @@ export function ConfirmationExperience({
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-7 pb-10">
       <div className="flex justify-center pt-6 pb-8">
-        <BrandLogo size="sm" />
+        <Wordmark />
       </div>
 
       <div className="flex flex-1 flex-col justify-center gap-8" aria-live="polite">
@@ -171,7 +171,7 @@ export function ConfirmationExperience({
                 setState({ kind: "checking", data: state.data });
                 setRunId((n) => n + 1);
               }}
-              className="w-full py-3.5 text-sm font-medium tracking-wide"
+              className="min-h-14 w-full text-base"
               style={{ background: "var(--action)", color: "var(--ink)" }}
             >
               Check again
@@ -208,10 +208,10 @@ function Centered({
     <div className="flex flex-col items-center gap-5 text-center">
       {mark}
       <div className="flex flex-col gap-2">
-        <h1 className="font-display text-3xl font-normal" style={{ color: "var(--cream)" }}>
+        <h1 className="font-display text-[30px] leading-[1.1]" style={{ color: "var(--cream)" }}>
           {title}
         </h1>
-        <p className="mx-auto max-w-[30ch] text-sm leading-relaxed" style={{ color: "var(--cream-dim)" }}>
+        <p className="mx-auto max-w-[32ch] text-[15px] leading-relaxed" style={{ color: "var(--cream-dim)" }}>
           {body}
         </p>
       </div>
@@ -233,8 +233,8 @@ function PendingRing() {
 function ConfirmedRing() {
   return (
     <div
-      className="flex h-16 w-16 items-center justify-center rounded-full border"
-      style={{ borderColor: "var(--gold)", background: "var(--gold-glow)" }}
+      className="flex h-16 w-16 items-center justify-center rounded-full"
+      style={{ background: "#7EE3A0" }}
     >
       <CheckGlyph className="h-7 w-7 text-[color:var(--gold)]" />
     </div>
@@ -305,8 +305,8 @@ function SendItYourself({
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => setOpened(true)}
-        className={`flex w-full items-center justify-center gap-2.5 text-sm font-medium tracking-wide transition-opacity hover:opacity-90 ${
-          primary ? "py-4" : "border py-3"
+        className={`flex w-full items-center justify-center gap-2.5 transition-opacity hover:opacity-90 ${
+          primary ? "min-h-14 text-base" : "min-h-12 rounded-full border text-sm font-bold"
         }`}
         style={
           primary
@@ -403,7 +403,7 @@ function scheduledSelfSendPromise(data: OrderConfirmation): string {
 
 function Receipt({ data }: { data: OrderConfirmation }) {
   return (
-    <div className="flex flex-col gap-3 border p-4 text-sm" style={{ borderColor: "var(--border)" }}>
+    <div className="flex flex-col gap-3 rounded-[22px] p-4 text-sm" style={{ background: "var(--panel)", boxShadow: "0 0 0 1.5px var(--border)" }}>
       <ReceiptRow label="Order" value={data.orderNumber ?? "—"} />
       <ReceiptRow label="For" value={data.recipientName} />
     </div>
@@ -423,7 +423,7 @@ function PrimaryLink({ href, children }: { href: string; children: React.ReactNo
   return (
     <Link
       href={href}
-      className="block w-full py-3.5 text-center text-sm font-medium tracking-wide"
+      className="flex min-h-14 w-full items-center justify-center text-base"
       style={{ background: "var(--action)", color: "var(--ink)" }}
     >
       {children}
@@ -435,7 +435,7 @@ function SecondaryLink({ href, children }: { href: string; children: React.React
   return (
     <Link
       href={href}
-      className="block w-full py-2 text-center text-xs tracking-wide underline underline-offset-4 transition-colors hover:text-[color:var(--cream)]"
+      className="block w-full py-3 text-center text-sm font-semibold underline underline-offset-4 transition-colors hover:text-[color:var(--cream)]"
       style={{ color: "var(--cream-dim)" }}
     >
       {children}
