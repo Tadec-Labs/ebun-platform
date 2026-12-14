@@ -2,11 +2,15 @@
 
 import { useState } from "react";
 import { API_BASE_URL } from "@/lib/api-config";
+import { isPlainSentence } from "@/lib/orders/create-order";
 
+// The app's fields and button (Same Paper): white boxes with a hairline,
+// forest when focused, one forest pill.
 const input =
-  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 outline-none focus:border-zinc-900 disabled:bg-zinc-50";
+  "w-full rounded-[14px] border-[1.5px] border-[#DCE5DE] bg-white px-4 py-3 text-base font-semibold text-[#03432A] outline-none transition-colors placeholder:font-medium placeholder:text-[#7D978A] focus:border-[#03432A] disabled:bg-[#F4F1E8]";
 const primary =
-  "w-full rounded-lg bg-zinc-900 px-4 py-2.5 font-medium text-white shadow-sm hover:bg-zinc-800 disabled:opacity-50";
+  "font-display flex h-14 w-full items-center justify-center rounded-full bg-[#03432A] px-6 text-[16px] tracking-[-0.01em] text-white transition-colors hover:bg-[#022E1D] disabled:opacity-60";
+const card = "rounded-[28px] bg-white p-6 shadow-[0_0_0_1.5px_#DCE5DE,0_20px_50px_rgba(3,30,20,0.06)] sm:p-8";
 
 type Mode = "start" | "links";
 
@@ -59,7 +63,15 @@ export function StartForm() {
       }
       const payload = (await res.json().catch(() => ({}))) as { message?: string | string[] };
       const message = Array.isArray(payload.message) ? payload.message.join(" ") : payload.message;
-      setError(message ?? "Something went wrong. Please try again.");
+      // The API's own sentences are shown as they are; validation output
+      // meant for developers (field names, "must be an email") is not.
+      setError(
+        message && isPlainSentence(message)
+          ? message
+          : res.status >= 500
+            ? "Something went wrong on our side. Please try again in a moment."
+            : "Please check the details above, then try again.",
+      );
     } catch {
       setError("Couldn't reach SendEbun. Check your connection and try again.");
     } finally {
@@ -69,17 +81,22 @@ export function StartForm() {
 
   if (sentTo) {
     return (
-      <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm" role="status">
-        <p className="text-lg font-semibold text-zinc-900">Check your email</p>
-        <p className="mt-2 text-zinc-600">
-          We&rsquo;ve sent your private link to <span className="font-medium text-zinc-900">{sentTo}</span>. Open it
-          on the computer you&rsquo;ll use to set things up — it takes about ten minutes, with your list to hand.
+      <div className={card} role="status">
+        <span className="flex size-12 items-center justify-center rounded-full bg-[#7EE3A0]" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#03432A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+        </span>
+        <p className="font-display mt-4 text-[26px] leading-[1.15]">Check your email</p>
+        <p className="mt-2 text-[16px] leading-[1.5] text-[#2E5A47]">
+          We&rsquo;ve sent your private link to <span className="font-bold text-[#03432A]">{sentTo}</span>. Open it
+          on the computer you&rsquo;ll use to set things up. It takes about ten minutes, with your list to hand.
         </p>
-        <p className="mt-3 text-sm text-zinc-500">
+        <p className="mt-3 text-[14px] text-[#5A7A6C]">
           Nothing after a few minutes? Check spam, or{" "}
           <button
             type="button"
-            className="font-medium text-zinc-900 underline underline-offset-2"
+            className="font-bold text-[#03432A] underline underline-offset-4"
             onClick={() => {
               setSentTo(null);
               setMode("links");
@@ -94,12 +111,12 @@ export function StartForm() {
   }
 
   return (
-    <form onSubmit={submit} className="relative flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
+    <form onSubmit={submit} className={`relative flex flex-col gap-4 ${card}`}>
       <div>
-        <p className="text-lg font-semibold text-zinc-900">
-          {mode === "start" ? "Start your company's gifts" : "Get your links again"}
+        <p className="font-display text-[26px] leading-[1.15]">
+          {mode === "start" ? "Start your company’s gifts" : "Get your links again"}
         </p>
-        <p className="mt-1 text-sm text-zinc-500">
+        <p className="mt-1.5 text-[15px] leading-[1.45] text-[#5A7A6C]">
           {mode === "start"
             ? "No account or password. We email you a private link to set everything up."
             : "We'll email the links for every campaign started with this address."}
@@ -136,7 +153,7 @@ export function StartForm() {
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-[14px] leading-snug font-semibold text-[#B42318]">
           {error}
         </p>
       )}
@@ -145,11 +162,11 @@ export function StartForm() {
         {busy ? "Sending…" : mode === "start" ? "Email me my link" : "Email my links"}
       </button>
 
-      <p className="text-center text-sm text-zinc-500">
+      <p className="text-center text-[14px] text-[#5A7A6C]">
         {mode === "start" ? "Started one already? " : "New here? "}
         <button
           type="button"
-          className="font-medium text-zinc-900 underline underline-offset-2"
+          className="font-bold text-[#03432A] underline underline-offset-4"
           onClick={() => {
             setError(null);
             setMode(mode === "start" ? "links" : "start");
@@ -164,10 +181,10 @@ export function StartForm() {
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="font-medium text-zinc-800">{label}</span>
+    <label className="flex flex-col gap-1.5">
+      <span className="text-[13px] font-bold text-[#3C6150]">{label}</span>
       {children}
-      {hint && <span className="text-xs text-zinc-500">{hint}</span>}
+      {hint && <span className="text-[12.5px] text-[#5A7A6C]">{hint}</span>}
     </label>
   );
 }

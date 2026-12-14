@@ -117,31 +117,38 @@ export function AppHeader({
 }
 
 /**
- * Personal / For business, as on the website. "Personal" is where they
- * are; "For business" is a link to the company sign-up, styled as the
- * other half of the switch.
+ * Personal / For business, as on the website. The current side is a
+ * label; the other side is a link to it, styled as the other half of the
+ * switch. Also used on the company front door, with "business" current.
  */
-export function AudienceSwitch() {
+export function AudienceSwitch({ current = "personal" }: { current?: "personal" | "business" }) {
+  const on = { background: FOREST, color: "#FFFFFF" };
+  const off = { color: "#2E5A47" };
+  const cls = "font-display inline-flex h-9 items-center rounded-full px-3.5 text-[13px] tracking-[-0.01em] whitespace-nowrap";
   return (
     <nav
       aria-label="Who are you sending for?"
       className="inline-flex gap-0.5 rounded-full p-1"
       style={{ background: CARD, boxShadow: `0 0 0 1.5px ${LINE}` }}
     >
-      <span
-        aria-current="page"
-        className="font-display inline-flex h-9 items-center rounded-full px-3.5 text-[13px] tracking-[-0.01em]"
-        style={{ background: FOREST, color: "#FFFFFF" }}
-      >
-        Personal
-      </span>
-      <Link
-        href="/company/start"
-        className="font-display inline-flex h-9 items-center rounded-full px-3.5 text-[13px] tracking-[-0.01em] hover:underline"
-        style={{ color: "#2E5A47" }}
-      >
-        For business
-      </Link>
+      {current === "personal" ? (
+        <span aria-current="page" className={cls} style={on}>
+          Personal
+        </span>
+      ) : (
+        <Link href="/send" className={`${cls} hover:underline`} style={off}>
+          Personal
+        </Link>
+      )}
+      {current === "business" ? (
+        <span aria-current="page" className={cls} style={on}>
+          For business
+        </span>
+      ) : (
+        <Link href="/company/start" className={`${cls} hover:underline`} style={off}>
+          For business
+        </Link>
+      )}
     </nav>
   );
 }
