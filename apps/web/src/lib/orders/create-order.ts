@@ -113,7 +113,7 @@ function toFormData(payload: CreateOrderPayload, recording: OrderRecording): For
 }
 
 /** True for a sentence written for people, false for developer output. */
-function isPlainSentence(text: string): boolean {
+export function isPlainSentence(text: string): boolean {
   if (text.length > 220) return false;
   if (/\b[a-z]+[A-Z][A-Za-z]*\b/.test(text)) return false; // camelCase field names
   if (/must (match|be|not|contain)|should not|regular expression|\bproperty\b|\{|\}|\/\^/i.test(text)) return false;

@@ -1,0 +1,37 @@
+/*
+ * "Same Paper" for pages outside the consumer theme (the company front
+ * door and its sample). The same cream, forest and faces as /send and the
+ * website; the consumer theme's version lives in ebun-consumer-theme.css.
+ */
+.ebun-paper-page {
+  background: #FCFAF4;
+  color: #03432A;
+  font-family: var(--font-figtree), system-ui, sans-serif;
+}
+
+.ebun-paper-page .font-display {
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+/* The one hand-written word in a headline. Dark amber: 3.6:1 at display size. */
+.ebun-paper-page .font-display em {
+  font-family: var(--font-yellowtail), cursive;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
+  color: #B36F00;
+  font-size: 1.12em;
+  line-height: 0.9;
+}
+
+.ebun-paper-page ::selection {
+  background: #7EE3A0;
+  color: #03432A;
+}
+
+.ebun-paper-page :focus-visible {
+  outline: 3px solid #2556BE;
+  outline-offset: 2px;
+}
