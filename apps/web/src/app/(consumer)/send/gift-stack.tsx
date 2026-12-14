@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatNaira } from "@/lib/format-money";
 import type { GiftCatalogItem } from "@/lib/gifts/types";
 import { GiftArt, kindLabel, makerLabel } from "./gift-picker";
-import { AMBER, CARD, CARD_INK, CARD_MUTED, FOREST, MINT, TILE } from "./look";
+import { ACCENT, CARD, CARD_INK, FOREST, LINE, MUTED, ON_FOREST_MUTED, PASTEL } from "./look";
 
 /*
  * Phones: the gifts as a springy stack of big cards instead of a grid of
@@ -159,23 +159,23 @@ export function GiftStack({
                     background: selected ? FOREST : CARD,
                     color: selected ? "#FFFFFF" : CARD_INK,
                     boxShadow: selected
-                      ? `0 0 0 4px ${AMBER}, 0 22px 40px rgba(0,0,0,0.4)`
-                      : "0 18px 36px rgba(0,0,0,0.35)",
+                      ? `0 0 0 4px ${ACCENT}, 0 22px 40px rgba(3,30,20,0.2)`
+                      : `0 0 0 1.5px ${LINE}, 0 16px 32px rgba(3,30,20,0.10)`,
                   }}
                 >
                   <GiftArt item={item} className="aspect-[4/3] w-full rounded-[22px]" large />
                   <span className="flex flex-col gap-1 px-2 pt-3 pb-1">
-                    <span className="text-xs font-bold" style={{ color: selected ? MINT : CARD_MUTED }}>
+                    <span className="text-xs font-bold" style={{ color: selected ? ON_FOREST_MUTED : MUTED }}>
                       {makerLabel(item, city)} · {kindLabel(item)}
                     </span>
-                    <span className="font-display line-clamp-2 text-[28px] leading-[1.02]">{item.name}</span>
+                    <span className="font-display line-clamp-2 text-[26px] leading-[1.08]">{item.name}</span>
                     <span className="flex items-baseline justify-between pt-1">
-                      <span className="font-display text-[26px]" style={{ color: selected ? AMBER : CARD_INK }}>
+                      <span className="font-display text-[24px]" style={{ color: selected ? ACCENT : CARD_INK }}>
                         {formatNaira(item.totalPrice)}
                       </span>
                       <span
                         className="rounded-full px-3 py-1.5 text-sm font-bold"
-                        style={{ background: selected ? AMBER : TILE, color: selected ? FOREST : "#FFFFFF" }}
+                        style={{ background: selected ? ACCENT : PASTEL.mint, color: FOREST }}
                       >
                         {selected ? "Picked" : "Tap to pick"}
                       </span>
@@ -190,7 +190,7 @@ export function GiftStack({
       {count > 1 && (
         <div className="flex items-center gap-5">
           <ArrowButton label="Previous gift" onClick={() => go(-1)} flip />
-          <span className="min-w-14 text-center text-sm font-bold" style={{ color: MINT }} aria-live="polite">
+          <span className="min-w-14 text-center text-sm font-bold" style={{ color: MUTED }} aria-live="polite">
             {index + 1} / {count}
           </span>
           <ArrowButton label="Next gift" onClick={() => go(1)} />
@@ -207,9 +207,9 @@ function ArrowButton({ label, onClick, flip = false }: { label: string; onClick:
       aria-label={label}
       onClick={onClick}
       className="flex size-12 items-center justify-center rounded-full transition-transform active:scale-90"
-      style={{ background: TILE }}
+      style={{ background: CARD, boxShadow: `0 0 0 1.5px ${LINE}` }}
     >
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: flip ? "scaleX(-1)" : undefined }}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={FOREST} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: flip ? "scaleX(-1)" : undefined }}>
         <path d="M9 6l6 6-6 6" />
       </svg>
     </button>

@@ -79,7 +79,7 @@ export function MediaRecorderPanel({
   if (status === "idle" || status === "requesting-permission") {
     return (
       <div
-        className="flex flex-col items-center justify-center gap-3 border px-4 py-10"
+        className="flex flex-col items-center justify-center gap-3 rounded-[22px] border bg-[color:var(--panel)] px-4 py-10"
         style={{ borderColor: problem ? "var(--error)" : "var(--border)" }}
       >
         {problem && (
@@ -111,7 +111,7 @@ export function MediaRecorderPanel({
     return (
       // One layout for both, so the camera preview stays the same element
       // from countdown into recording and never flickers or goes blank.
-      <div className="flex flex-col gap-3 border p-4" style={{ borderColor: "var(--gold)" }}>
+      <div className="flex flex-col gap-3 rounded-[22px] border bg-[color:var(--panel)] p-4" style={{ borderColor: "var(--gold)" }}>
         <div className="relative">
           {kind === "video" ? (
             <video
@@ -180,7 +180,7 @@ export function MediaRecorderPanel({
           // #t=0.1 shows a real first frame before play, not a black box.
           preload="metadata"
           src={`${recorded.url}#t=0.1`}
-          className="w-full border"
+          className="w-full rounded-[18px] border"
           style={{ borderColor: "var(--border)" }}
         />
       ) : (
@@ -203,7 +203,7 @@ export function MediaRecorderPanel({
 
 function PanelMessage({ children }: { children: React.ReactNode }) {
   return (
-    <div className="border p-4 text-xs leading-relaxed" style={{ borderColor: "var(--border)", color: "var(--cream-dim)" }}>
+    <div className="rounded-[22px] border bg-[color:var(--panel)] p-4 text-[13px] leading-relaxed" style={{ borderColor: "var(--border)", color: "var(--cream-dim)" }}>
       {children}
     </div>
   );
@@ -216,7 +216,7 @@ function RecordedAudioPlayer({ media }: { media: RecordedMedia }) {
   const [elapsed, setElapsed] = useState(0);
 
   return (
-    <div className="flex items-center gap-4 border p-4" style={{ borderColor: "var(--border)" }}>
+    <div className="flex items-center gap-4 rounded-[22px] border bg-[color:var(--panel)] p-4" style={{ borderColor: "var(--border)" }}>
       <audio
         ref={audioRef}
         src={media.url}

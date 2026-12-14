@@ -151,11 +151,11 @@ export function ReviewAndPay({
       </button>
 
       <section aria-labelledby="pay-heading" className="flex flex-col gap-4 pb-48">
-        <h1 id="pay-heading" className="font-display text-[38px] leading-none" style={{ color: "var(--cream)" }}>
+        <h1 id="pay-heading" className="font-display text-[38px] leading-[1.05]" style={{ color: "var(--cream)" }}>
           Check and <em>pay</em>
         </h1>
 
-        <div className="flex items-center gap-3 rounded-[24px] p-3" style={{ background: "var(--panel)" }}>
+        <div className="flex items-center gap-3 rounded-[24px] p-3" style={{ background: "var(--panel)", boxShadow: "0 0 0 1.5px var(--border)" }}>
           <GiftArt item={gift} className="size-14 shrink-0 rounded-full" />
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-[15px] font-bold" style={{ color: "var(--cream)" }}>
@@ -170,8 +170,8 @@ export function ReviewAndPay({
           </div>
         </div>
 
-        <h2 className="font-display pt-2 text-[26px] leading-none" style={{ color: "var(--cream)" }}>
-          You
+        <h2 className="font-display pt-2 text-[24px] leading-[1.1]" style={{ color: "var(--cream)" }}>
+          From you
         </h2>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Your name">
@@ -205,7 +205,7 @@ export function ReviewAndPay({
           </Field>
         </div>
 
-        <div className="flex flex-col gap-2 rounded-[24px] p-4" style={{ background: "var(--panel)" }}>
+        <div className="flex flex-col gap-2 rounded-[24px] p-4" style={{ background: "var(--panel)", boxShadow: "0 0 0 1.5px var(--border)" }}>
           {/* The fee is its own line on purpose: the gift costs what it
               costs at the counter, and the sender can see that. */}
           <SummaryRow label="Gift" value={formatNaira(gift.basePrice)} />
@@ -240,7 +240,7 @@ export function ReviewAndPay({
       >
         <div className="mx-auto max-w-[440px]">
           {error && (
-            <p className="mb-2 text-center text-xs" style={{ color: "var(--error)" }}>
+            <p role="alert" className="mb-2 text-center text-[13px] font-semibold leading-snug" style={{ color: "var(--error)" }}>
               {error}
               {/* A recording that won't save must never stand between a
                   sender and paying: offer the way out, not just "try again". */}
@@ -317,7 +317,7 @@ function Field({
       </span>
       {children}
       {error && (
-        <span className="text-[11px]" style={{ color: "var(--gold-light)" }}>
+        <span role="alert" className="text-[12.5px] font-semibold leading-snug" style={{ color: "var(--error)" }}>
           {error}
         </span>
       )}
@@ -327,4 +327,4 @@ function Field({
 
 /** A white, rounded field. 16px text, so iOS doesn't zoom in on focus. */
 export const FIELD =
-  "w-full min-w-0 rounded-2xl border-2 border-transparent bg-white px-4 py-3 text-base text-[#14281D] outline-none placeholder:text-[#6B8578] focus:border-[#F9A602]";
+  "w-full min-w-0 rounded-[14px] border-[1.5px] border-[#DCE5DE] bg-white px-4 py-3 text-base font-semibold text-[#03432A] outline-none transition-colors placeholder:font-medium placeholder:text-[#7D978A] focus:border-[#03432A]";

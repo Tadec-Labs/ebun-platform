@@ -43,10 +43,21 @@ export function RevealPreview({
 
       <div
         className="flex flex-col gap-5 rounded-[26px] border px-5 py-6"
-        style={{
-          borderColor: "var(--border-strong)",
-          background: "var(--panel)",
-        }}
+        // The real reveal page keeps the night theme (a gift opened in a
+        // darkened room), so this window onto it does too, on the paper
+        // send flow: what the sender sees here is what they'll get.
+        style={
+          {
+            borderColor: "#022A1B",
+            background: "#022A1B",
+            "--cream": "#FFFFFF",
+            "--cream-dim": "#DCF0E3",
+            "--cream-faint": "#B5D3C1",
+            "--border": "rgba(220, 240, 227, 0.18)",
+            "--panel-raised": "#0B5A3A",
+            "--gold-dim": "#F4C35A",
+          } as React.CSSProperties
+        }
       >
         <p
           className="font-display text-xl leading-snug"
@@ -62,7 +73,7 @@ export function RevealPreview({
           style={{ borderColor: "var(--border)" }}
         >
           <div
-            className="flex h-14 w-14 shrink-0 items-center justify-center border"
+            className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border"
             style={{
               borderColor: "var(--border)",
               background: "var(--panel-raised)",

@@ -130,3 +130,71 @@
 .ebun-consumer-theme [style*="var(--action)"]:hover:not(:disabled) {
   background: var(--action-hover) !important;
 }
+
+/*
+ * "Same Paper": the send flow in the website's look (14 Dec 2026).
+ * Applied by app/(consumer)/send/layout.tsx to /send only. It re-points
+ * the roles above for a light page, so components written against the
+ * roles need no changes:
+ *   --ink     text on the primary button (white on forest, 10.6:1)
+ *   --cream   main text (forest on cream, 10.1:1)
+ *   --action  the primary button: forest, as on /partners/join
+ * Every text role is WCAG AA or better on --panel (white) and on the
+ * cream page. The night theme above is untouched for every other route.
+ */
+.ebun-consumer-theme .ebun-paper {
+  --sendebun-background-rgb: 252, 250, 244;
+  --ink: #FFFFFF;
+  --deep: #F4F1E8;
+  --panel: #FFFFFF;
+  --panel-raised: #EEF6F0;
+  --border: #DCE5DE;
+  --border-strong: #B9CDBF;
+  --gold: #03432A;
+  --gold-light: #1F6B48;
+  --gold-dim: #1F6B48;
+  --gold-glow: rgba(126, 227, 160, 0.16);
+  --action: #03432A;
+  --action-hover: #022E1D;
+  --cream: #03432A;
+  --cream-dim: #3C6150;
+  --cream-faint: #5A7A6C;
+  --focus-ring: #2556BE;
+  --error: #B42318;
+  --success: #1C7A50;
+
+  background: #FCFAF4;
+  color: #03432A;
+  font-family: var(--font-figtree), var(--font-dm-sans), system-ui, sans-serif;
+}
+
+/* Headlines: Plus Jakarta Sans ExtraBold, as on the website. */
+.ebun-consumer-theme .ebun-paper .font-display {
+  font-family: var(--font-jakarta), var(--font-baloo), var(--font-baloo-ext), var(--font-baloo-vi), system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+/* The one hand-written word in a headline ("Where are <em>they?</em>"). Dark amber: 3.6:1 at display size. */
+.ebun-consumer-theme .ebun-paper .font-display em {
+  font-family: var(--font-yellowtail), cursive;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
+  color: #B36F00;
+  font-size: 1.12em;
+  line-height: 0.9;
+}
+
+.ebun-consumer-theme .ebun-paper ::selection {
+  background: #7EE3A0;
+  color: #03432A;
+}
+
+.ebun-consumer-theme .ebun-paper input:-webkit-autofill,
+.ebun-consumer-theme .ebun-paper input:-webkit-autofill:hover,
+.ebun-consumer-theme .ebun-paper input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #03432A;
+  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset;
+  caret-color: #03432A;
+}

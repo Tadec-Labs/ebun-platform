@@ -94,7 +94,7 @@ export function StartGroupGift({
       </div>
 
       <div className="flex flex-col gap-8 pb-40">
-        <section className="flex flex-col gap-3 border p-4" style={{ borderColor: "var(--border)" }}>
+        <section className="flex flex-col gap-3 rounded-[22px] border bg-[color:var(--panel)] p-4" style={{ borderColor: "var(--border)" }}>
           <Row label="Gift" value={gift.name} />
           <Row label="For" value={`${message.recipientName} · ${message.recipientPhone}`} />
           <div className="flex items-baseline justify-between border-t pt-3" style={{ borderColor: "var(--border)" }}>
@@ -125,7 +125,7 @@ export function StartGroupGift({
               type="datetime-local"
               value={customDeadline}
               onChange={(e) => setCustomDeadline(e.target.value)}
-              className="w-full border bg-transparent p-3 text-sm outline-none"
+              className="w-full rounded-[14px] border-[1.5px] bg-white p-3 text-base outline-none focus:border-[#03432A]"
               style={{ borderColor: "var(--border-strong)", color: "var(--cream)", colorScheme: "dark" }}
             />
           )}
@@ -148,7 +148,7 @@ export function StartGroupGift({
               maxLength={120}
               placeholder="As the group knows you"
               autoComplete="name"
-              className="w-full border-0 border-b bg-transparent py-2 text-sm outline-none"
+              className="w-full rounded-[14px] border-[1.5px] bg-white px-3 py-2.5 text-base outline-none focus:border-[#03432A]"
               style={{ borderColor: "var(--border-strong)", color: "var(--cream)" }}
             />
           </Field>
@@ -163,7 +163,7 @@ export function StartGroupGift({
               onBlur={() => setTouchedEmail(true)}
               placeholder="you@example.com"
               autoComplete="email"
-              className="w-full border-0 border-b bg-transparent py-2 text-sm outline-none"
+              className="w-full rounded-[14px] border-[1.5px] bg-white px-3 py-2.5 text-base outline-none focus:border-[#03432A]"
               style={{ borderColor: "var(--border-strong)", color: "var(--cream)" }}
             />
           </Field>
@@ -250,7 +250,7 @@ function Choice({ label, active, onClick }: { label: string; active: boolean; on
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className="flex-1 border py-2.5 text-xs tracking-wide transition-colors"
+      className="min-h-11 flex-1 rounded-full border text-sm font-bold transition-colors"
       style={{
         borderColor: active ? "var(--gold)" : "var(--border)",
         background: active ? "var(--gold-glow)" : "transparent",
